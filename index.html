@@ -161,6 +161,14 @@ button.danger{background:#b71c1c}
 html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}
 #lifebars .lb{overflow:visible}#lifebars .lb i{border-radius:.25em}#lifebars .lb b{display:none}
 #lifebars .lb.edge{width:2.6em;opacity:.95}#lifebars .lb.edge b{display:block;position:absolute;left:50%;top:50%;width:0;height:0;border:.55em solid transparent;border-left:.9em solid var(--c);transform:translate(-50%,-50%) rotate(var(--a)) translateX(2.1em);filter:drop-shadow(0 0 2px #000)}
+
+/* ---- Anmelden ---- */
+.acc{max-width:24em}.acc label{display:flex;flex-direction:column;gap:.3em;text-align:left;margin:.55em 0;font-size:.95em;color:#cdd3f5}
+.acc input[type=text],.acc input:not([type]),.acc input[type=password]{font:inherit;font-size:1.05em;padding:.6em .75em;border-radius:.6em;border:2px solid #3a4280;background:#141834;color:#fff;-webkit-user-select:text;user-select:text;width:100%;box-sizing:border-box}
+.acc input:focus{outline:none;border-color:#1e88e5}.acc .pwrow{display:flex;gap:.4em}.acc .pwrow input{flex:1;min-width:0}.acc .eye{flex:none;padding:.4em .7em;font-size:.85em}
+.acc label.chk{flex-direction:row;align-items:center;gap:.5em}.acc .chk input{width:1.2em;height:1.2em}
+.acc-err{color:#ff6b6b;min-height:1.2em;margin:.2em 0;font-size:.92em}.acc-users{margin:.3em 0}.acc-users small{color:#aab2d8}.acc-users div{display:flex;flex-wrap:wrap;gap:.35em;justify-content:center;margin-top:.3em}.acc-users button{padding:.35em .8em;font-size:.88em}
+#acc-bar{display:flex;align-items:center;justify-content:center;gap:.7em;margin:-.4em auto .7em;color:#cdd3f5;font-size:.92em}#acc-bar span{display:inline-flex;align-items:center;gap:.3em}#acc-bar button{padding:.3em .7em;font-size:.85em}
 </style>
 </head><body>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -3848,7 +3856,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
         x = Math.max(40, Math.min(W0 - 40, x)); y = Math.max(100, Math.min(H0 - 40, y));
         this.crateMark.style.display = 'flex'; this.crateMark.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
         this.crateMark.classList.toggle('edge', off);
-        const lbl = xh.crate.state === 'opening' ? 'wird geöffnet…' : xh.crate.state === 'ground' ? 'Öffnen: ⇄ / Q' : 'im Anflug';
+        const lbl = xh.crate.state === 'opening' ? 'wird geöffnet…' : xh.crate.state === 'ground' ? (this.isTouch ? 'Antippen zum Öffnen' : 'Öffnen: ⇄ / Q') : 'im Anflug';
         const b = this.crateMark.querySelector('b'); if (b._l !== lbl) { b._l = lbl; b.textContent = lbl; }
       } else this.crateMark.style.display = 'none';
       // Lebensanzeige über jeder Figur
@@ -4924,6 +4932,53 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
     busy = false;
   }
 
+
+  // ---------------------------------------------------------- Kiste mit einem Tipp öffnen
+  // Tipp auf die Kiste im Bild: die eigene Figur läuft hin und öffnet sie automatisch.
+  const Crate = { target: null, t: 0, hold: 0 };
+  S3.CrateTap = Crate;
+  function crateAt(g, x, y) {
+    if (!g.X || !g.R || !g.R.vp) return null;
+    const W0 = window.innerWidth, H0 = window.innerHeight, R = Math.max(70, Math.min(W0, H0) * 0.14);
+    let best = null, bd = R;
+    for (const c of g.X.crates) {
+      if (c.state !== 'ground') continue;
+      for (const dy of [0.2, 0.7]) {
+        const s = S3.M.project(g.R.vp, [c.p[0], c.p[1] + dy, c.p[2]]); if (!s.vis) continue;
+        const d = Math.hypot(s.x * W0 - x, s.y * H0 - y); if (d < bd) { bd = d; best = c; }
+      }
+    }
+    return best;
+  }
+  window.addEventListener('pointerdown', (e) => {
+    const g = S3.game; if (!g || g.demo || g.state !== 'play') return;
+    if (e.target && e.target.closest && e.target.closest('button, .tb, .panel, input')) return;
+    const me = g.fighters.find((f) => f.human && f.hk === 0 && f.alive); if (!me) return;
+    const c = crateAt(g, e.clientX, e.clientY); if (!c) return;
+    e.preventDefault(); e.stopPropagation();
+    Crate.target = c; Crate.t = 0; Crate.hold = 0;
+  }, { capture: true, passive: false });
+  window.addEventListener('load', () => {
+    const IN = S3.Input; if (!IN || !IN.read) return;
+    const read = IN.read;
+    IN.read = function (k) {
+      const o = read.call(this, k), g = S3.game;
+      if (k !== 0 || !g || g.demo) { Crate.target = null; return o; }
+      const f = g.fighters.find((x) => x.human && x.hk === 0);
+      const moved = Math.hypot(o.mx, o.mz) > 0.3;
+      if (Crate.hold > 0) { Crate.hold -= S3.DT; if (!moved) { o.mx = 0; o.mz = 0; } }   // beim Öffnen stehen bleiben
+      const c = Crate.target;
+      if (!c) return o;
+      Crate.t += S3.DT;
+      if (!f || !f.alive || c.state !== 'ground' || moved || Crate.t > 8) { Crate.target = null; return o; }
+      const dx = c.p[0] - f.p[0], dz = c.p[2] - f.p[2], d = Math.hypot(dx, dz);
+      if (d < 1.25 && Math.abs(f.p[1] - c.p[1]) < 1.2) { o.sw = true; o.mx = 0; o.mz = 0; Crate.target = null; Crate.hold = 1.1; return o; }
+      o.mx = dx / d; o.mz = dz / d;
+      if (c.p[1] - f.p[1] > 0.5 && d < 3.2 && f.onGround) o.jump = true;   // Kiste liegt höher: hochspringen
+      return o;
+    };
+  });
+
   window.addEventListener('load', () => {
     const UI = S3.UI; if (!UI || !UI.screens) return;
     // Vollbild-Knopf im Hauptmenü und im Pausemenü (nur wenn der Browser es erlaubt)
@@ -4945,6 +5000,166 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
     document.addEventListener('visibilitychange', () => { if (document.hidden) wake(false); });
     // iPhone: Doppeltipp-Zoom und Gummiband-Scrollen verhindern
     document.addEventListener('gesturestart', (e) => e.preventDefault());
+  });
+})();
+</script>
+<script>
+/* accounts.js – Anmelden mit eigenem Benutzernamen und Passwort.
+   Profile liegen nur auf diesem Gerät (Browser-Speicher). Jedes Profil hat eigenen Fortschritt (Level, Farbdosen, Teile, Statistik).
+   Passwörter werden nicht im Klartext gespeichert, sondern nur als Prüfsumme (SHA-256 mit Salz). */
+(function () {
+  'use strict';
+  const S3 = window.S3, KEY = 'sb3d_accounts', DATA = ['stats', 'progress'];
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* voll */ } },
+  };
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const idOf = (name) => 'u:' + name.trim().toLowerCase();
+
+  async function hash(salt, pw) {
+    const txt = salt + '|' + pw;
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+      return 's2:' + [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { // ohne sichere Verbindung (z. B. Datei lokal geöffnet): einfache Prüfsumme
+      let h1 = 0x811c9dc5, h2 = 0x1234567;
+      for (let i = 0; i < txt.length; i++) { const c = txt.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 + c, 2246822519) ^ (h2 >>> 13); }
+      return 'f1:' + (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16);
+    }
+  }
+  const salt = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  const Acc = {
+    db: null, cur: null, ready: false,
+    load() { try { this.db = JSON.parse(ls.get(KEY) || 'null'); } catch (e) { this.db = null; } this.db = Object.assign({ v: 1, users: {}, active: null, last: null }, this.db || {}); },
+    save() { ls.set(KEY, JSON.stringify(this.db)); },
+    nsKey(id, d) { return 'sb3d_ns_' + id + '_' + d; },
+    users() { return Object.values(this.db.users).sort((a, b) => (b.seen || 0) - (a.seen || 0)); },
+    /** aktuellen Spielstand ins Profil des bisherigen Besitzers sichern */
+    stash() {
+      const owner = this.db.active || 'orphan';
+      for (const d of DATA) ls.set(this.nsKey(owner, d), ls.get('sb3d_' + d));
+    },
+    /** Profil laden: seine Daten werden zum aktiven Spielstand */
+    activate(id, keep, adopt) {
+      if (this.db.active !== id) {
+        if (!adopt) { this.stash(); for (const d of DATA) ls.set('sb3d_' + d, ls.get(this.nsKey(id, d))); }
+        this.db.active = id;
+      }
+      for (const d of DATA) ls.set(this.nsKey(id, d), ls.get('sb3d_' + d));
+      this.cur = id; this.db.last = keep ? id : null;
+      if (this.db.users[id]) this.db.users[id].seen = Date.now();
+      this.save();
+      try { sessionStorage.setItem('sb3d_session', id); } catch (e) { /* ignore */ }
+      if (S3.Stats) S3.Stats.load();
+      if (S3.Rewards) { S3.Rewards.load(); S3.Rewards.ensureDay(); S3.Rewards._dailyShown = false; }
+      this.ready = true;
+    },
+    name() { return this.cur && this.db.users[this.cur] ? this.db.users[this.cur].name : null; },
+    async login(name, pw, keep) {
+      const u = this.db.users[idOf(name)];
+      if (!u) return 'Diesen Benutzernamen gibt es auf diesem Gerät nicht. Tippe auf "Neues Konto erstellen".';
+      if ((await hash(u.salt, pw)) !== u.hash) return 'Das Passwort stimmt nicht.';
+      this.activate(idOf(name), keep);
+      return null;
+    },
+    async create(name, pw, keep) {
+      name = name.trim();
+      if (name.length < 2 || name.length > 16) return 'Der Benutzername muss 2 bis 16 Zeichen lang sein.';
+      if (!/^[\p{L}\p{N} _.-]+$/u.test(name)) return 'Im Benutzernamen sind nur Buchstaben, Zahlen, Leerzeichen und _ . - erlaubt.';
+      if (this.db.users[idOf(name)]) return 'Diesen Benutzernamen gibt es schon. Melde dich an oder wähle einen anderen.';
+      if (pw.length < 1) return 'Bitte gib ein Passwort ein.';
+      const s = salt(), id = idOf(name);
+      this.db.users[id] = { name, salt: s, hash: await hash(s, pw), created: Date.now() };
+      // erstes Konto übernimmt den bisherigen Spielstand ohne Konto
+      const adopt = Object.keys(this.db.users).length === 1 && (this.db.active === null || this.db.active === 'guest');
+      if (!adopt) { this.stash(); for (const d of DATA) ls.set('sb3d_' + d, null); this.db.active = id; }
+      this.activate(id, keep, adopt);
+      return null;
+    },
+    guest() { this.activate('guest', false, this.db.active === null); },
+    logout() { this.stash(); this.db.last = null; this.save(); this.cur = null; this.ready = false; try { sessionStorage.removeItem('sb3d_session'); } catch (e) { /* ignore */ } },
+    remove(id) { delete this.db.users[id]; for (const d of DATA) ls.set(this.nsKey(id, d), null); if (this.db.last === id) this.db.last = null; this.save(); },
+  };
+  S3.Accounts = Acc;
+  Acc.load();
+
+  window.addEventListener('load', () => {
+    const UI = S3.UI; if (!UI || !UI.screens) return;
+    // Spielstand nach jedem Speichern auch ins Profil kopieren
+    for (const [mod, d] of [[S3.Stats, 'stats'], [S3.Rewards, 'progress']]) {
+      if (!mod) continue; const sv = mod.save;
+      mod.save = function () { const r = sv.apply(this, arguments); if (Acc.cur) ls.set(Acc.nsKey(Acc.cur, d), ls.get('sb3d_' + d)); return r; };
+    }
+    // automatisch angemeldet bleiben
+    let sess = null; try { sess = sessionStorage.getItem('sb3d_session'); } catch (e) { /* ignore */ }
+    const auto = Acc.db.last && (Acc.db.users[Acc.db.last] || Acc.db.last === 'guest') ? Acc.db.last : sess && (Acc.db.users[sess] || sess === 'guest') ? sess : null;
+    if (auto) Acc.activate(auto, Acc.db.last === auto);
+
+    // Anmeldebildschirm
+    const d = document.createElement('div'); d.className = 'scr'; d.id = 'scr-login';
+    d.innerHTML = `<div class="panel center acc"><h2>${S3.icon('stick')} Anmelden</h2><div class="acc-users"></div>
+      <label>Benutzername<input id="acc-name" maxlength="16" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+      <label>Passwort<span class="pwrow"><input id="acc-pw" type="password" autocomplete="current-password" enterkeyhint="go"><button class="sec eye" data-a="acc-eye" type="button">Zeigen</button></span></label>
+      <label class="chk"><input type="checkbox" id="acc-keep" checked> Angemeldet bleiben</label>
+      <p class="acc-err"></p>
+      <div class="menu"><button class="pri" data-a="acc-login">Anmelden</button><button data-a="acc-new">Neues Konto erstellen</button><button class="sec" data-a="acc-guest">Ohne Konto spielen</button></div>
+      <p class="hint">Du wählst Benutzername und Passwort selbst. Die Profile werden nur auf diesem Gerät gespeichert, jedes mit eigenem Level, Farbdosen und Teilen.</p></div>`;
+    UI.root.appendChild(d); UI.screens.login = d;
+    const $ = (s) => d.querySelector(s), err = (t) => { $('.acc-err').textContent = t || ''; };
+    const renderLogin = () => {
+      const us = Acc.users();
+      $('.acc-users').innerHTML = us.length ? `<small>Profile auf diesem Gerät:</small><div>${us.map((u) => `<button class="sec" data-a="acc-pick" data-v="${esc(u.name)}">${esc(u.name)}</button>`).join('')}</div>` : '';
+      $('#acc-pw').value = ''; err('');
+      if (us.length && !$('#acc-name').value) $('#acc-name').value = us[0].name;
+    };
+    // Hauptmenü: angemeldet als … / Abmelden
+    const main = UI.screens.main.querySelector('.panel'), bar = document.createElement('div'); bar.id = 'acc-bar';
+    const prof = document.getElementById('rw-prof'); (prof || main.querySelector('h1.logo')).after(bar);
+    const renderBar = () => { const n = Acc.cur === 'guest' ? 'Gast' : Acc.name(); bar.innerHTML = n ? `<span>${S3.icon('stick')} ${esc(n)}</span><button class="sec" data-a="acc-logout">${Acc.cur === 'guest' ? 'Anmelden' : 'Abmelden'}</button>` : ''; };
+
+    // Bildschirme umleiten: ohne Anmeldung erst zum Login
+    const show = UI.show;
+    UI.show = function (id) {
+      if (id === 'main' && !Acc.ready) id = 'login';
+      show.call(this, id);
+      if (id === 'login') renderLogin();
+      if (id === 'main') renderBar();
+    };
+    let busy = false;
+    const submit = async (mode) => {
+      if (busy) return; busy = true; err('');
+      const name = $('#acc-name').value, pw = $('#acc-pw').value, keep = $('#acc-keep').checked;
+      try {
+        const e = mode === 'new' ? await Acc.create(name, pw, keep) : await Acc.login(name, pw, keep);
+        if (e) err(e); else { S3.Audio.play('pickup'); UI.show('main'); }
+      } finally { busy = false; }
+    };
+    const action = UI.action;
+    UI.action = function (a, el) {
+      switch (a) {
+        case 'acc-login': submit('login'); return;
+        case 'acc-new': submit('new'); return;
+        case 'acc-guest': Acc.guest(); UI.show('main'); return;
+        case 'acc-pick': $('#acc-name').value = el.dataset.v; $('#acc-pw').value = ''; err(''); $('#acc-pw').focus(); return;
+        case 'acc-eye': { const p = $('#acc-pw'); p.type = p.type === 'password' ? 'text' : 'password'; el.textContent = p.type === 'password' ? 'Zeigen' : 'Verbergen'; return; }
+        case 'acc-logout': Acc.logout(); UI.show('login'); return;
+        default: return action.call(this, a, el);
+      }
+    };
+    // im Spiel: Name des angemeldeten Spielers statt "Du"
+    const hn = UI.humanName;
+    if (hn) UI.humanName = function (f) { const n = Acc.cur && Acc.cur !== 'guest' ? Acc.name() : null; return f.hk === 0 && n && this.cfg.mode !== 'multi' ? n : hn.call(this, f); };
+    // Tippen in Textfelder nicht als Spielsteuerung werten
+    window.addEventListener('keydown', (e) => {
+      const t = e.target; if (!t || t.tagName !== 'INPUT') return;
+      e.stopImmediatePropagation();
+      if (e.key === 'Enter' && UI.visible() === 'login') { e.preventDefault(); if (t.id === 'acc-name') $('#acc-pw').focus(); else submit('login'); }
+    }, true);
+    window.addEventListener('keyup', (e) => { if (e.target && e.target.tagName === 'INPUT') e.stopImmediatePropagation(); }, true);
+    // falls das Menü schon offen ist (z. B. Neuladen ohne Intro)
+    if (UI.visible() === 'main') UI.show('main');
   });
 })();
 </script>
