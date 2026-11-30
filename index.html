@@ -1632,9 +1632,9 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
     }
     if (f.burn) { // Brennen (Flammenhammer)
       f.burn.t -= dt; f.burn.tick -= dt;
-      if (f.burn.tick <= 0) { f.burn.tick = 0.5; f.hp -= 2; f.flash = 0.05; if (f.hp <= 0) { f.lastHitBy = f.burn.src; f.g.burstFx(f.center(), f.col, [0, 1, 0]); f.die('hit'); } }
+      if (f.burn.tick <= 0) { f.burn.tick = 0.5; f.hp -= 2; f.flash = 0.05; if (f.hp <= 0) { f.lastHitBy = f.burn.src; f.g.burstFx(f.center(), f.col, [0, 1, 0]); f.burn = null; f.die('hit'); return; } }
       if (Math.random() < 0.5) f.g.part([f.p[0] + rand(-0.25, 0.25), f.p[1] + rand(0.3, 1.6), f.p[2] + rand(-0.25, 0.25)], [0, rand(1, 2.5), 0], [1, rand(0.35, 0.7), 0.05], rand(0.08, 0.16), 0.4, -2, 0.95);
-      if (f.burn.t <= 0) f.burn = null;
+      if (f.burn && f.burn.t <= 0) f.burn = null;   // f.burn kann durch Tod/Wiederbeleben schon weg sein
     }
   };
   W.moveMul = function (f) {
@@ -2656,7 +2656,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
         if (def.start) def.start(g, e);
         if (e.skip) { E.t = 2; return; }
         E.cur = e; E.last = type;
-        if (S3.UI) S3.UI.announce(`<span style="color:#ff9f1a">⚠ ${def.icon} ${def.name}</span>`);
+        // keine Einblendung oben (nur die legendäre Versorgungskiste wird angekündigt)
         g.sound('alarm');
       }
       return;
@@ -3800,7 +3800,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
       // keine Meldungen, wer was aufgehoben hat; nur eigene Kisten-Belohnungen und eigene Hinweise
       if (!f.human || (rarName && !String(text).startsWith('📦'))) return;
       const d = document.createElement('div'); d.className = 'toast';
-      d.innerHTML = `<b style="color:${f.colHex}">${this.nameOf(f)}</b> ${rarName ? 'nimmt' : ''} <span style="color:${col}">${text}</span>${rarName ? ` <i style="background:${col}">${rarName}</i>` : ''}`;
+      d.innerHTML = `<b style="color:${f.colHex}">${this.nameOf(f)}</b> ${rarName ? (this.nameOf(f) === 'Du' ? 'nimmst' : 'nimmt') : ''} <span style="color:${col}">${text}</span>${rarName ? ` <i style="background:${col}">${rarName}</i>` : ''}`;
       this.toasts.appendChild(d); setTimeout(() => d.remove(), 2200);
       while (this.toasts.children.length > 4) this.toasts.firstChild.remove();
     },
@@ -3840,7 +3840,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
       if (this.msg && this.msg.t > 0 && (g.state === 'roundEnd' || g.state === 'matchEnd')) { this.msg.t -= 1 / 60; html = `<div class="msg">${this.msg.html}</div>`; }
       if (this.big._h !== html) { this.big._h = html; this.big.innerHTML = html; }
       const xh = playing ? S3.X.hud(g) : null;
-      const evh = xh && xh.event ? `<div class="${xh.event.cls}">${xh.event.html}</div>` : '';
+      const evh = '';   // Ereignis-Leiste oben ausgeblendet
       if (this.evbar._h !== evh) { this.evbar._h = evh; this.evbar.innerHTML = evh; }
       if (xh && xh.crate && g.R.vp) {
         const s = S3.M.project(g.R.vp, xh.crate.p), W0 = this.root.clientWidth, H0 = this.root.clientHeight;
