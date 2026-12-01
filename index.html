@@ -171,6 +171,12 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
 #acc-bar{display:flex;align-items:center;justify-content:center;gap:.7em;margin:-.4em auto .7em;color:#cdd3f5;font-size:.92em}#acc-bar span{display:inline-flex;align-items:center;gap:.3em}#acc-bar button{padding:.3em .7em;font-size:.85em}
 .giant-line{margin-top:.4em;font-size:1.3em;font-weight:800;color:#ffd54a;text-shadow:0 2px 6px #000}
 .card .gtag{display:inline-block;margin-left:.4em;padding:0 .35em;border-radius:.3em;background:#ffc21a;color:#1a1230;font-style:normal;font-size:.7em;font-weight:900;vertical-align:middle}
+
+/* ---- Online ---- */
+.net{max-width:26em}.net-join{display:flex;gap:.5em;justify-content:center;margin:.8em 0}
+.net-join input{font:inherit;font-size:1.4em;width:5.5em;text-align:center;letter-spacing:.25em;padding:.4em;border-radius:.6em;border:2px solid #3a4280;background:#141834;color:#fff;-webkit-user-select:text;user-select:text}
+.net-code{font-size:3.2em;font-weight:900;letter-spacing:.2em;color:#ffd54a;margin:.1em 0 .2em}.net-st{color:#aab2d8;min-height:1.2em}
+.net-list{list-style:none;padding:0;margin:.6em 0;display:flex;flex-direction:column;gap:.3em}.net-list li{background:rgba(0,0,0,.25);border-radius:.5em;padding:.45em .7em}
 </style>
 </head><body>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -5244,6 +5250,410 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
       }
       return r;
     };
+  });
+})();
+</script>
+<script>
+/* net.js – Online-Mehrspieler mit Raum-Code.
+   Aufbau: Der Ersteller des Raums (Host) berechnet das ganze Spiel. Gäste schicken nur ihre Eingaben (Joystick, Knöpfe)
+   und bekommen ca. 20-mal pro Sekunde den Spielzustand zurück, den sie anzeigen. Effekte, Geräusche und Meldungen
+   werden mitgeschickt. Verbindung direkt zwischen den Geräten (WebRTC) über den kostenlosen PeerJS-Vermittlungsdienst.
+   Zum Testen ohne Internet: ?nettest=host|guest verbindet zwei Fenster über postMessage. */
+(function () {
+  'use strict';
+  const S3 = window.S3, M = S3.M;
+  const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+  const PREFIX = 'stickfury-room-', SNAP_DT = 0.05, INPUT_DT = 0.033, MAX_GUESTS = 3;
+  const EDGE = ['jump', 'punch', 'kick', 'sw', 'reload', 'ability'], LEVEL = ['shoot', 'attack'];
+  const SKIP = new Set(['g', 'ai', 'hit']);
+  const qs = new URLSearchParams(location.search), TEST = qs.get('nettest');
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  // ------------------------------------------------------------ feste Spieldaten (Waffen, Fähigkeiten, Arenen …) als Verweise
+  let STAT = null, STATK = null;
+  function statics() {
+    if (STAT) return;
+    STAT = new Map(); STATK = new Map();
+    const add = (o, k) => { if (o && typeof o === 'object' && !STAT.has(o)) { STAT.set(o, k); STATK.set(k, o); } };
+    (S3.W.MELEE || []).concat(S3.W.GUNS || []).forEach((w) => add(w, 'w:' + w.id));
+    if (S3.X.ABIL) for (const k in S3.X.ABIL) add(S3.X.ABIL[k], 'a:' + k);
+    if (S3.X.EVT) (Array.isArray(S3.X.EVT) ? S3.X.EVT : Object.values(S3.X.EVT)).forEach((e, i) => add(e, 'e:' + (e.id || i)));
+    if (S3.X.REWARDS) (Array.isArray(S3.X.REWARDS) ? S3.X.REWARDS : Object.values(S3.X.REWARDS)).forEach((e, i) => add(e, 'r:' + (e.id || i)));
+    if (S3.X.MAT) for (const k in S3.X.MAT) add(S3.X.MAT[k], 'm:' + k);
+    S3.ARENAS.forEach((a, i) => add(a, 'ar:' + i));
+  }
+  // ------------------------------------------------------------ Zustand in Text verwandeln und zurück
+  function ser(v, refs, d, top) {
+    if (v === null) return null;
+    const t = typeof v;
+    if (t === 'number') return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v > 0 ? 1e9 : v < 0 ? -1e9 : 0;
+    if (t === 'string' || t === 'boolean') return v;
+    if (t !== 'object' || d > 9) return undefined;
+    if (!top) { const r = refs.get(v); if (r) return r; const s = STAT.get(v); if (s) return { $s: s }; }
+    if (v instanceof Set || v instanceof Map || v instanceof Element) return undefined;
+    if (ArrayBuffer.isView(v)) return { $t: Array.from(v, (x) => Math.round(x * 1000) / 1000) };
+    if (Array.isArray(v)) return v.map((x) => { const s = ser(x, refs, d + 1, false); return s === undefined ? null : s; });
+    const o = {};
+    for (const k of Object.keys(v)) { if (SKIP.has(k) || k[0] === '_') continue; const s = ser(v[k], refs, d + 1, false); if (s !== undefined) o[k] = s; }
+    return o;
+  }
+  function rev(v, ctx) {
+    if (v === null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map((x) => rev(x, ctx));
+    if (v.$f !== undefined) return ctx.g.fighters[v.$f];
+    if (v.$b !== undefined) return ctx.g.world.boxes[v.$b];
+    if (v.$c !== undefined) return ctx.crates[v.$c];
+    if (v.$s !== undefined) return STATK.get(v.$s);
+    if (v.$t !== undefined) return Float32Array.from(v.$t);
+    const o = {}; for (const k in v) o[k] = rev(v[k], ctx); return o;
+  }
+  function refsOf(g) {
+    const r = new Map();
+    g.fighters.forEach((f, i) => r.set(f, { $f: i }));
+    if (g.world) g.world.boxes.forEach((b, i) => r.set(b, { $b: i }));
+    if (g.X) g.X.crates.forEach((c, i) => r.set(c, { $c: i }));
+    return r;
+  }
+  const GAMEF = ['state', 'countT', 'round', 'roundTime', 'time', 'locked', 'teamWin', 'giantHtml', 'goT', 'lastBeep', 'roundEndT', 'prevState', 'lastArena'];
+  const WORLDF = ['liquid', 'jumpMul', 'lookOverride', 'emisMul', 'friction', 'grav', 't', 'voidY'];
+
+  // ------------------------------------------------------------ Verbindung
+  const Net = {
+    role: null, code: null, peer: null, conns: [], host: null, guests: [], myIdx: 0, name: '', status: '',
+    snap: null, queue: [], outFx: [], outSnd: [], outShake: 0, outUi: [], lastSnap: 0, lastInput: 0, pend: {}, boxSent: [], boxRound: -1,
+    myName() { const A = S3.Accounts; return (A && A.cur && A.cur !== 'guest' && A.name()) || 'Gast'; },
+    loadLib() {
+      if (TEST || window.Peer) return Promise.resolve();
+      return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = PEERJS; s.onload = () => ok(); s.onerror = () => bad(new Error('lib')); document.head.appendChild(s); });
+    },
+    // Test-Verbindung über das übergeordnete Fenster
+    testConn(peerName) {
+      const handlers = {}, c = { open: true, peer: peerName, on: (e, f) => { (handlers[e] = handlers[e] || []).push(f); if (e === 'open') setTimeout(f, 0); }, send: (m) => window.parent.postMessage({ nettest: TEST, m: JSON.stringify(m) }, '*'), close() {} };
+      window.addEventListener('message', (e) => { if (e.data && e.data.nettest && e.data.nettest !== TEST && e.data.m) (handlers.data || []).forEach((f) => f(JSON.parse(e.data.m))); });
+      return c;
+    },
+    setStatus(t) { this.status = t; RUI.renderLobby(); },
+    async createRoom() {
+      this.reset(); this.role = 'host'; this.name = this.myName();
+      try { await this.loadLib(); } catch (e) { this.setStatus('Keine Verbindung zum Online-Dienst. Bist du mit dem Internet verbunden?'); return; }
+      if (TEST) { this.code = '0000'; this.setStatus('Raum offen'); const c = this.testConn('guest'); this.onGuest(c); return; }
+      const tryOpen = (n) => {
+        this.code = String(1000 + Math.floor(Math.random() * 9000));
+        const p = new window.Peer(PREFIX + this.code, { debug: 0 });
+        this.peer = p; this.setStatus('Raum wird erstellt …');
+        p.on('open', () => this.setStatus('Raum offen'));
+        p.on('connection', (c) => c.on('open', () => this.onGuest(c)));
+        p.on('error', (e) => { if (e.type === 'unavailable-id' && n < 5) { p.destroy(); tryOpen(n + 1); } else this.setStatus('Fehler: ' + (e.type || e.message)); });
+        p.on('disconnected', () => { try { p.reconnect(); } catch (e) { /* ignore */ } });
+      };
+      tryOpen(0);
+    },
+    async joinRoom(code) {
+      this.reset(); this.role = 'guest'; this.name = this.myName(); this.code = code;
+      try { await this.loadLib(); } catch (e) { this.setStatus('Keine Verbindung zum Online-Dienst. Bist du mit dem Internet verbunden?'); return; }
+      const hello = (c) => {
+        this.host = c; this.welcomed = false; let n = 0;
+        const send = () => { if (this.welcomed || this.role !== 'guest' || n++ > 15) return; try { c.send({ t: 'hello', name: this.name }); } catch (e) { /* ignore */ } setTimeout(send, 1000); };
+        send(); this.setStatus('Verbunden. Warte, bis der Host das Spiel startet …');
+      };
+      if (TEST) { const c = this.testConn('host'); c.on('data', (m) => this.onHostMsg(m)); setTimeout(() => hello(c), 50); return; }
+      const p = new window.Peer({ debug: 0 }); this.peer = p; this.setStatus('Verbinde mit Raum ' + code + ' …');
+      p.on('open', () => {
+        const c = p.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+        c.on('open', () => hello(c));
+        c.on('data', (m) => this.onHostMsg(m));
+        c.on('close', () => this.hostLost());
+        setTimeout(() => { if (!this.host) this.setStatus('Raum ' + code + ' nicht gefunden. Stimmt der Code?'); }, 9000);
+      });
+      p.on('error', (e) => this.setStatus(e.type === 'peer-unavailable' ? 'Raum ' + code + ' nicht gefunden. Stimmt der Code?' : 'Fehler: ' + (e.type || e.message)));
+    },
+    onGuest(c) {
+      if (this.guests.length >= MAX_GUESTS || (S3.game && S3.game.netHost && !S3.game.demo)) { try { c.send({ t: 'full' }); } catch (e) { /* ignore */ } return; }
+      const gst = { c, name: 'Spieler', ready: false, idx: -1, inp: { mx: 0, mz: 0 }, edge: {} };
+      this.guests.push(gst);
+      c.on('data', (m) => this.onGuestMsg(gst, m));
+      c.on('close', () => this.guestLost(gst));
+      RUI.renderLobby();
+    },
+    onGuestMsg(gst, m) {
+      if (m.t === 'hello') { gst.name = String(m.name || 'Spieler').slice(0, 16); gst.ready = true; gst.c.send({ t: 'welcome', host: this.name, code: this.code }); RUI.renderLobby(); return; }
+      if (m.t === 'in') { for (const k of ['mx', 'mz'].concat(LEVEL)) gst.inp[k] = m[k]; for (const k of EDGE) if (m[k]) gst.edge[k] = true; return; }
+      if (m.t === 'pause') { const g = S3.game; if (g && g.netHost) g.togglePause(); return; }
+      if (m.t === 'rematch') { const g = S3.game; if (g && g.netHost && g.state === 'matchEnd') { S3.UI.hideAll(); g.rematch(); } return; }
+    },
+    guestLost(gst) {
+      this.guests = this.guests.filter((x) => x !== gst);
+      const g = S3.game;
+      if (g && g.netHost && gst.idx >= 0) { // Figur übernimmt die KI
+        const f = g.fighters[gst.idx];
+        if (f) { const A = g.fighters.find((x) => x.ai); f.ai = A ? new A.ai.constructor(f) : null; if (f.ai) { f.human = false; f.hk = undefined; } }
+        S3.UI.flashMsg(`${esc(gst.name)} hat das Spiel verlassen`, 2.5); this.ui('flashMsg', [`${esc(gst.name)} hat das Spiel verlassen`, 2.5]);
+      }
+      RUI.renderLobby();
+    },
+    hostLost() {
+      if (this.role !== 'guest') return;
+      const g = S3.game; this.role = null;
+      if (g && g.netClient) { g.netClient = false; S3.UI.hideAll(); g.startDemo(); S3.UI.show('online'); }
+      this.setStatus('Die Verbindung zum Host ist abgebrochen.');
+    },
+    onHostMsg(m) {
+      if (m.t === 'welcome' || m.t === 'start') this.welcomed = true;
+      if (m.t === 'welcome') { this.setStatus('Verbunden mit ' + esc(m.host) + '. Warte, bis das Spiel startet …'); return; }
+      if (m.t === 'full') { this.setStatus('Der Raum ist voll oder das Spiel läuft schon.'); return; }
+      if (m.t === 'start') { this.clientStart(m); return; }
+      if (m.t === 's') { this.snap = m; if (m.fx || m.sn || m.ui || m.sh) this.queue.push({ fx: m.fx, sn: m.sn, ui: m.ui, sh: m.sh }); return; }
+      if (m.t === 'end') { this.hostLost(); this.setStatus('Der Host hat das Spiel beendet.'); }
+    },
+    leave() {
+      const g = S3.game;
+      if (this.role === 'host') this.guests.forEach((x) => { try { x.c.send({ t: 'end' }); } catch (e) { /* ignore */ } });
+      try { if (this.peer) this.peer.destroy(); } catch (e) { /* ignore */ }
+      if (g) { g.netHost = false; g.netClient = false; }
+      this.reset();
+    },
+    reset() { this.role = null; this.code = null; this.peer = null; this.host = null; this.guests = []; this.snap = null; this.queue = []; this.status = ''; this.boxSent = []; this.boxRound = -1; },
+    ui(fn, args) { if (this.role === 'host' && S3.game && S3.game.netHost) this.outUi.push([fn, args]); },
+
+    // ---------------------------------------------------------- Host: Spiel starten und Zustand verschicken
+    hostStart(cfg) {
+      const g = S3.game, gs = this.guests.filter((x) => x.ready), slots = ['human'];
+      gs.forEach(() => slots.push('human'));
+      const v31 = cfg.gmode === '3v1', fill = cfg.fill || v31;
+      while (fill && slots.length < 4) slots.push('ai');
+      if (slots.length < 2) slots.push('ai');
+      const mc = { slots, difficulty: cfg.difficulty, wins: cfg.wins, arena: cfg.arena, abilities: [cfg.abilities && cfg.abilities[0] || 'random'], lives: cfg.lives, gmode: v31 ? '3v1' : 'ffa', online: true };
+      S3.UI.hideAll(); g.netHost = true; g.startMatch(mc);
+      S3.Input.solo = true;
+      const nm = (n, i) => (n === 'Gast' ? 'Gast ' + S3.PLAYER_NAMES[i] : n);
+      g.fighters[0].netName = nm(this.name, 0);
+      gs.forEach((x, k) => { x.idx = k + 1; x.hk = 10 + k; const f = g.fighters[x.idx]; f.hk = x.hk; f.netName = nm(x.name, x.idx); x.inp = { mx: 0, mz: 0 }; x.edge = {}; });
+      this.boxSent = []; this.boxRound = -1;
+      gs.forEach((x) => x.c.send({ t: 'start', cfg: mc, you: x.idx, names: g.fighters.map((f) => f.netName || null) }));
+      this.sendSnap(g, true);
+    },
+    sendSnap(g, full) {
+      statics();
+      const refs = refsOf(g), s = { t: 's', g: {}, w: {} };
+      for (const k of GAMEF) s.g[k] = ser(g[k], refs, 0, true);
+      s.g.winner = g.winner ? g.fighters.indexOf(g.winner) : -1;
+      for (const k of WORLDF) s.w[k] = ser(g.world[k], refs, 1, false);
+      s.f = g.fighters.map((f) => ser(f, refs, 0, true));
+      s.items = ser(g.items, refs, 0, false); s.projs = ser(g.projs, refs, 0, false); s.bolts = ser(g.bolts, refs, 0, false); s.waves = ser(g.waves, refs, 0, false);
+      s.crates = g.X ? g.X.crates.map((c) => ser(c, refs, 0, true)) : [];
+      if (g.X) { const xo = {}; for (const k of Object.keys(g.X)) if (k !== 'crates') xo[k] = ser(g.X[k], refs, 1, false); s.x = xo; }
+      // Kisten/Plattformen: nur geänderte schicken
+      if (this.boxRound !== g.round || full) { this.boxSent = []; this.boxRound = g.round; }
+      s.nb = g.world.boxes.length; s.b = [];
+      g.world.boxes.forEach((b, i) => { const d = ser(b, refs, 0, true), j = JSON.stringify(d); if (this.boxSent[i] !== j) { this.boxSent[i] = j; s.b.push([i, d]); } });
+      if (this.outFx.length) { s.fx = this.outFx; this.outFx = []; }
+      if (this.outSnd.length) { s.sn = this.outSnd; this.outSnd = []; }
+      if (this.outShake) { s.sh = Math.round(this.outShake * 100) / 100; this.outShake = 0; }
+      if (this.outUi.length) { s.ui = this.outUi; this.outUi = []; }
+      for (const x of this.guests) if (x.ready && x.idx >= 0) { try { x.c.send(s); } catch (e) { /* ignore */ } }
+    },
+    remoteInput(hk) {
+      const x = this.guests.find((q) => q.hk === hk);
+      const o = { mx: 0, mz: 0, jump: false, punch: false, kick: false, shoot: false, sw: false, reload: false, ability: false, attack: false };
+      if (!x) return o;
+      o.mx = +x.inp.mx || 0; o.mz = +x.inp.mz || 0; for (const k of LEVEL) o[k] = !!x.inp[k];
+      for (const k of EDGE) if (x.edge[k]) { o[k] = true; x.edge[k] = false; }
+      return o;
+    },
+
+    // ---------------------------------------------------------- Gast: anzeigen statt rechnen
+    clientStart(m) {
+      const g = S3.game; S3.UI.hideAll();
+      g.netClient = true; g.netHost = false; this.myIdx = m.you;
+      g.startMatch(m.cfg); S3.Input.solo = true;
+      g.fighters.forEach((f, i) => { if (m.names[i]) f.netName = m.names[i]; });
+      this.remap(g); this.snap = null; this.queue = [];
+      if (S3.Music) S3.Music.play(g.world.def.name);
+    },
+    remap(g) { g.fighters.forEach((f) => { f.hk = f.idx === this.myIdx ? 0 : f.human ? 20 + f.idx : undefined; if (f.idx !== this.myIdx) { f.rwRing = null; f.rwFx = null; } }); },
+    applySnap(g, s) {
+      statics();
+      // neue Runde/Arena: Welt neu aufbauen
+      const ai = s.g.lastArena;
+      if (ai !== g.lastArena || s.g.round !== g.round) {
+        const keep = g.cfg.arena; g.cfg.arena = ai; g.round = s.g.round - 1; g.startRound(); g.cfg.arena = keep;
+        if (S3.Music) S3.Music.play(g.world.def.name);
+      }
+      const w = g.world;
+      while (w.boxes.length < s.nb) w.boxes.push({ c: [0, 0, 0], s: [1, 1, 1], delta: [0, 0, 0], colA: [1, 1, 1] });
+      if (w.boxes.length > s.nb) w.boxes.length = s.nb;
+      const crates = (g.X && g.X.crates) || [];
+      while (crates.length < s.crates.length) crates.push({});
+      crates.length = s.crates.length;
+      const ctx = { g, crates };
+      for (const [i, d] of s.b) Object.assign(w.boxes[i], rev(d, ctx));
+      s.crates.forEach((d, i) => Object.assign(crates[i], rev(d, ctx)));
+      if (g.X && s.x) { for (const k in s.x) g.X[k] = rev(s.x[k], ctx); g.X.crates = crates; }
+      for (const k of WORLDF) if (s.w[k] !== undefined) w[k] = rev(s.w[k], ctx);
+      if (w.liquid) w.liqM = M.trs([0, w.liquid.y - 0.5, 0], 0, [200, 1, 200]);
+      s.f.forEach((d, i) => { const f = g.fighters[i]; if (f) Object.assign(f, rev(d, ctx)); });
+      this.remap(g);
+      g.items = rev(s.items, ctx) || []; g.projs = rev(s.projs, ctx) || []; g.bolts = rev(s.bolts, ctx) || []; g.waves = rev(s.waves, ctx) || [];
+      const prev = g.state;
+      for (const k of GAMEF) if (s.g[k] !== undefined) g[k] = s.g[k];
+      g.winner = s.g.winner >= 0 ? g.fighters[s.g.winner] : null;
+      if (prev === 'matchEnd' && g.state !== 'matchEnd') S3.UI.hideAll();
+    },
+    clientUpdate(g, real) {
+      // eigene Eingabe an den Host
+      const inp = S3.Input.read(0);
+      this.pend.mx = inp.mx; this.pend.mz = inp.mz; for (const k of LEVEL) this.pend[k] = inp[k];
+      for (const k of EDGE) if (inp[k]) this.pend[k] = true;
+      S3.Input.endFrame();
+      this.lastInput += real;
+      if (this.lastInput >= INPUT_DT && this.host) {
+        this.lastInput = 0; const m = { t: 'in' };
+        m.mx = Math.round((this.pend.mx || 0) * 100) / 100; m.mz = Math.round((this.pend.mz || 0) * 100) / 100;
+        for (const k of LEVEL) if (this.pend[k]) m[k] = 1;
+        for (const k of EDGE) if (this.pend[k]) { m[k] = 1; this.pend[k] = false; }
+        try { this.host.send(m); } catch (e) { /* ignore */ }
+      }
+      // Zustand übernehmen
+      if (this.snap) { try { this.applySnap(g, this.snap); } catch (e) { console.error(e); } this.snap = null; }
+      for (const q of this.queue) {
+        if (q.fx) for (const a of q.fx) g.parts.length < 3500 && g.parts.push({ p: [a[0], a[1], a[2]], v: [a[3], a[4], a[5]], col: [a[6], a[7], a[8]], size: a[9], life: a[10], max: a[10], g: a[11], drag: a[12], a: 1 });
+        if (q.sn) for (const n of q.sn) S3.Audio.play(n);
+        if (q.sh) g.shakeAmt = Math.min(1.2, (g.shakeAmt || 0) + q.sh);
+        if (q.ui) for (const [fn, args] of q.ui) { try { this.clientUi(g, fn, args); } catch (e) { console.error(e); } }
+      }
+      this.queue = [];
+      // zwischen zwei Paketen weiterbewegen, damit es flüssig aussieht
+      if (g.state !== 'paused') {
+        for (const f of g.fighters) if (f.alive && f.v) { f.p[0] += f.v[0] * real; f.p[1] += f.v[1] * real; f.p[2] += f.v[2] * real; }
+        for (const p of g.projs) if (p.p && p.v) { p.p[0] += p.v[0] * real; p.p[1] += p.v[1] * real; p.p[2] += p.v[2] * real; }
+        g.updateParts(real);
+      }
+      g.updateCamera(real);
+      g.shakeAmt *= Math.pow(0.002, real);
+    },
+    clientUi(g, fn, args) {
+      const UI = S3.UI;
+      if (fn === 'flashMsg') UI.flashMsg(args[0], args[1]);
+      else if (fn === 'announce') UI.announce(args[0]);
+      else if (fn === 'toast') { const f = g.fighters[args[0]]; if (f) RUI.orig.toast.call(UI, f, args[1], args[2], args[3]); }
+      else if (fn === 'matchEnd') { const w = g.fighters[args[0]]; RUI.orig.onMatchEnd.call(UI, w); const b = document.querySelector('#scr-match [data-a=rematch]'); if (b) b.textContent = 'Revanche (Host fragen)'; }
+      else if (fn === 'pause') UI.showPause();
+      else if (fn === 'unpause') UI.hidePause();
+      else if (fn === 'roundStart') UI.hudBuilt = false;
+    },
+  };
+  S3.Net = Net;
+
+  // ------------------------------------------------------------ Menüs
+  const RUI = {
+    orig: {},
+    mount(UI) {
+      const mk = (id, html) => { const d = document.createElement('div'); d.className = 'scr'; d.id = 'scr-' + id; d.innerHTML = html; UI.root.appendChild(d); UI.screens[id] = d; return d; };
+      mk('online', `<div class="panel center net"><h2>${S3.icon('globe')} Online spielen</h2>
+        <p class="hint">Spiele mit Freunden auf ihren eigenen Geräten. Einer erstellt einen Raum und schickt den Code, die anderen treten bei.</p>
+        <div class="menu"><button class="pri" data-a="net-create">Raum erstellen</button></div>
+        <div class="net-join"><input id="net-code" inputmode="numeric" maxlength="4" placeholder="Code" autocomplete="off"><button data-a="net-join">Beitreten</button></div>
+        <p class="net-st"></p><div class="menu row"><button class="sec" data-a="net-back">Zurück</button></div></div>`);
+      mk('lobby', `<div class="panel center net"><h2>${S3.icon('globe')} Online-Raum</h2><div id="net-lobby"></div>
+        <div class="menu"><button class="pri" data-a="net-setup">Weiter zum Spiel</button><button class="sec" data-a="net-leave">Raum verlassen</button></div></div>`);
+      // Hauptmenü-Knopf
+      const main = UI.screens.main.querySelector('.panel'), row = main.querySelector('[data-a=single]');
+      const b = document.createElement('button'); b.dataset.a = 'net-open'; b.innerHTML = S3.icon('globe') + ' Online spielen'; b.className = 'pri';
+      if (row) row.after(b);
+    },
+    renderLobby() {
+      const UI = S3.UI; if (!UI || !UI.screens) return;
+      const st = document.querySelector('#scr-online .net-st'); if (st) st.innerHTML = esc(Net.status);
+      const el = document.getElementById('net-lobby'); if (!el) return;
+      const setupBtn = UI.screens.lobby.querySelector('[data-a=net-setup]');
+      if (Net.role === 'host') {
+        const list = [`<li><b>${esc(Net.name)}</b> (du, Host)</li>`].concat(Net.guests.map((x) => `<li>${x.ready ? esc(x.name) : 'verbindet …'}</li>`));
+        el.innerHTML = `<p>Raum-Code</p><div class="net-code">${Net.code || '…'}</div><p class="hint">Schick den Code an deine Freunde. Sie tippen auf "Online spielen" und geben ihn ein. Bis zu ${MAX_GUESTS} Freunde.</p><p class="net-st">${esc(Net.status)}</p><ul class="net-list">${list.join('')}</ul>`;
+        setupBtn.style.display = ''; setupBtn.textContent = Net.guests.some((x) => x.ready) ? 'Weiter zum Spiel' : 'Weiter (freie Plätze bekommt die KI)';
+      } else {
+        el.innerHTML = `<p>Raum <b>${esc(Net.code || '')}</b></p><p class="net-st">${esc(Net.status)}</p>`;
+        setupBtn.style.display = 'none';
+      }
+    },
+  };
+
+  window.addEventListener('load', () => {
+    const UI = S3.UI, G = S3.Game.prototype, IN = S3.Input; if (!UI || !UI.screens) return;
+    statics(); RUI.mount(UI);
+    RUI.orig.toast = UI.toast; RUI.orig.onMatchEnd = UI.onMatchEnd;
+    // Host: Meldungen an die Gäste weitergeben
+    const fm = UI.flashMsg; UI.flashMsg = function (h, t) { Net.ui('flashMsg', [h, t]); return fm.call(this, h, t); };
+    const an = UI.announce; UI.announce = function (h) { Net.ui('announce', [h]); return an.call(this, h); };
+    const to = UI.toast; UI.toast = function (f, text, col, rar) { if (f) Net.ui('toast', [f.idx, text, col, rar]); return to.call(this, f, text, col, rar); };
+    const me = UI.onMatchEnd; UI.onMatchEnd = function (w) { Net.ui('matchEnd', [w ? w.idx : -1]); return me.call(this, w); };
+    const sp = UI.showPause; UI.showPause = function () { Net.ui('pause', []); return sp.call(this); };
+    const hp = UI.hidePause; UI.hidePause = function () { Net.ui('unpause', []); return hp.call(this); };
+    const rs = UI.onRoundStart; UI.onRoundStart = function () { Net.ui('roundStart', []); return rs.call(this); };
+    // Namen der Online-Spieler
+    const hn = UI.humanName; UI.humanName = function (f) {
+      const g = S3.game, online = g && (g.netHost || g.netClient) && !g.demo;
+      if (online && f.hk === 0) { const n = Net.myName(); return n === 'Gast' ? 'Du' : n; }
+      return f.netName && f.hk !== 0 ? f.netName : hn.call(this, f);
+    };
+    // Host: Effekte, Geräusche, Wackeln aufzeichnen
+    const part = G.part; G.part = function (p, v, col, size, life, g, drag) {
+      if (this.netHost && this._rec && Net.outFx.length < 400) Net.outFx.push([p[0], p[1], p[2], v[0], v[1], v[2], col[0], col[1], col[2], size, life, g === undefined ? 14 : g, drag || 0.985].map((x) => Math.round(x * 100) / 100));
+      return part.call(this, p, v, col, size, life, g, drag);
+    };
+    const snd = G.sound; G.sound = function (n) { if (this.netHost && this._rec && Net.outSnd.length < 30) Net.outSnd.push(n); return snd.call(this, n); };
+    const shk = G.shake; G.shake = function (a) { if (this.netHost && this._rec) Net.outShake += a; return shk.call(this, a); };
+    const tick = G.tick; G.tick = function (dt) { this._rec = true; try { return tick.call(this, dt); } finally { this._rec = false; } };
+    const upd = G.update;
+    G.update = function (real) {
+      if (this.netClient && !this.demo) return Net.clientUpdate(this, real);
+      const r = upd.call(this, real);
+      if (this.netHost && !this.demo) { Net.lastSnap += real; if (Net.lastSnap >= SNAP_DT) { Net.lastSnap = 0; Net.sendSnap(this, false); } }
+      return r;
+    };
+    const tp = G.togglePause; G.togglePause = function () { if (this.netClient) { if (Net.host) Net.host.send({ t: 'pause' }); return; } return tp.call(this); };
+    const sd = G.startDemo; G.startDemo = function () { this.netClient = false; this.netHost = false; return sd.call(this); };
+    const rd = IN.read; IN.read = function (k) { return k >= 10 && k < 20 ? Net.remoteInput(k) : rd.call(this, k); };
+    // Einstellungen für den Host: wie Mehrspieler, Spielerzahl kommt aus dem Raum
+    const rset = UI.renderSetup;
+    UI.renderSetup = function () {
+      const c = this.cfg; if (c.mode !== 'online') return rset.call(this);
+      c.mode = 'multi'; c.humans = 1 + Net.guests.filter((x) => x.ready).length;
+      try { rset.call(this); } finally { c.mode = 'online'; }
+      document.getElementById('setup-title').textContent = 'Online (' + c.humans + ' Spieler)';
+      const segs = [...document.querySelectorAll('#setup-body .seg')];
+      for (const s of segs) { const lab = s.querySelector('span'); if (lab && /^Spieler$/.test(lab.textContent.trim())) s.remove(); if (lab && /Fähigkeit Spieler [2-4]/.test(lab.textContent)) s.remove(); if (lab && /Farbe Spieler [2-4]/.test(lab.textContent)) s.remove(); }
+    };
+    const action = UI.action;
+    UI.action = function (a, el) {
+      const g = S3.game;
+      switch (a) {
+        case 'net-open': UI.show('online'); RUI.renderLobby(); return;
+        case 'net-back': Net.leave(); UI.show('main'); return;
+        case 'net-create': UI.show('lobby'); Net.createRoom(); RUI.renderLobby(); return;
+        case 'net-join': { const code = (document.getElementById('net-code').value || '').replace(/\D/g, ''); if (code.length !== 4 && !TEST) { Net.setStatus('Bitte den 4-stelligen Code eingeben.'); return; } UI.show('lobby'); Net.joinRoom(code); RUI.renderLobby(); return; }
+        case 'net-leave': Net.leave(); UI.show('online'); RUI.renderLobby(); return;
+        case 'net-setup': this.cfg.mode = 'online'; UI.show('setup'); return;
+        default: break;
+      }
+      if (a === 'start' && this.cfg.mode === 'online' && Net.role === 'host') { try { localStorage.setItem('sb3d_cfg', JSON.stringify(this.cfg)); } catch (e) { /* ignore */ } Net.hostStart(this.cfg); return; }
+      if (a === 'back' && this.cfg.mode === 'online' && UI.visible() === 'setup') { UI.show('lobby'); RUI.renderLobby(); return; }
+      if (g && g.netClient) {
+        if (a === 'rematch') { if (Net.host) Net.host.send({ t: 'rematch' }); return; }
+        if (a === 'restart') return;
+        if (a === 'resume') { if (Net.host) Net.host.send({ t: 'pause' }); return; }
+        if (a === 'menu') { Net.leave(); return action.call(this, a, el); }
+      }
+      if (g && g.netHost && a === 'menu') { Net.leave(); return action.call(this, a, el); }
+      if (g && g.netHost && a === 'restart') return;   // online kein Runden-Neustart
+      return action.call(this, a, el);
+    };
+    window.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'net-code') { e.stopImmediatePropagation(); if (e.key === 'Enter') UI.action('net-join'); } }, true);
+    // Testmodus: automatisch Raum erstellen bzw. beitreten
+    if (TEST) setTimeout(() => {
+      if (S3.Accounts) S3.Accounts.ready = true; if (S3.Rewards) S3.Rewards._dailyShown = true;
+      UI.action('intro-start');
+      if (TEST === 'host') UI.action('net-create'); else UI.action('net-join');
+    }, 300);
   });
 })();
 </script>
