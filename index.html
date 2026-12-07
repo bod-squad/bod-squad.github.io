@@ -177,6 +177,119 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
 .net-join input{font:inherit;font-size:1.4em;width:5.5em;text-align:center;letter-spacing:.25em;padding:.4em;border-radius:.6em;border:2px solid #3a4280;background:#141834;color:#fff;-webkit-user-select:text;user-select:text}
 .net-code{font-size:3.2em;font-weight:900;letter-spacing:.2em;color:#ffd54a;margin:.1em 0 .2em}.net-st{color:#aab2d8;min-height:1.2em}
 .net-list{list-style:none;padding:0;margin:.6em 0;display:flex;flex-direction:column;gap:.3em}.net-list li{background:rgba(0,0,0,.25);border-radius:.5em;padding:.45em .7em}
+
+/* ================= Lobby ================= */
+:root{--bang:'Bangers',Impact,'Arial Black',sans-serif;--lb-bg:#0d1020;--lb-face:#1a1f45;--lb-edge:#2e3570;--lb-sub:#aab2d8}
+#lb-bg{position:fixed;inset:0;z-index:-1;display:none;background:#0d1020 center/cover no-repeat;overflow:hidden}
+body.in-lobby #lb-bg{display:block}
+#lb-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,18,.35),rgba(5,7,18,.05) 35%,rgba(5,7,18,.55) 70%,rgba(5,7,18,.9))}
+#lb-bg .fog{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(60px);opacity:.28;mix-blend-mode:screen}
+#lb-bg .fog.a{background:radial-gradient(circle,#e53935,transparent 65%);left:-20vmax;top:-10vmax;animation:lbFogA 26s ease-in-out infinite alternate}
+#lb-bg .fog.b{background:radial-gradient(circle,#1e88e5,transparent 65%);right:-25vmax;bottom:-20vmax;animation:lbFogB 32s ease-in-out infinite alternate}
+@keyframes lbFogA{to{transform:translate(25vmax,18vmax)}}@keyframes lbFogB{to{transform:translate(-22vmax,-14vmax)}}
+.lb-hidden{display:none!important}
+#scr-main.lobby-scr{background:transparent;padding:0;display:none}#scr-main.lobby-scr.on{display:block}
+#lobby{position:absolute;inset:0;pointer-events:none}
+#lobby>*{pointer-events:auto}
+#lobby button{font-family:var(--bang);letter-spacing:.04em;color:#fff;border:2px solid var(--lb-edge);background:var(--lb-face);border-radius:14px;box-shadow:0 4px 0 #05070f;transition:transform .08s,box-shadow .08s;cursor:pointer}
+#lobby button:active{transform:translateY(3px);box-shadow:0 1px 0 #05070f}
+/* obere Leiste */
+.lb-top{position:absolute;top:calc(env(safe-area-inset-top) + .6em);left:calc(env(safe-area-inset-left) + .7em);right:calc(env(safe-area-inset-right) + .7em);display:grid;grid-template-columns:1fr auto;gap:.45em .8em;align-items:center;background:rgba(26,31,69,.9);border:2px solid var(--lb-edge);border-radius:18px;padding:.45em .7em;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.lb-prof{display:flex;align-items:center;gap:.6em;cursor:pointer;min-width:0}
+.lb-lv{display:grid;place-items:center;width:2.5em;height:2.5em;border-radius:50%;flex:none;background:linear-gradient(135deg,#ffd54a,#ff8a3d);color:#1a1230;font-family:var(--bang);font-size:1.25em;box-shadow:0 3px 0 #a2470f,0 0 0 3px rgba(255,255,255,.15)}
+.lb-who{display:flex;flex-direction:column;gap:.3em;min-width:0}.lb-name{font-family:var(--bang);font-size:1.25em;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 0 #000}
+.lb-who u{display:block;width:9em;max-width:28vw;height:.42em;border-radius:1em;background:rgba(255,255,255,.14);overflow:hidden;text-decoration:none}.lb-who s{display:block;height:100%;background:linear-gradient(90deg,#43a047,#fdd835);text-decoration:none}
+.lb-right{display:flex;align-items:center;gap:.5em}
+.lb-coins{display:inline-flex;align-items:center;gap:.35em;padding:.3em .8em;border-radius:2em;background:#0f1330;border:2px solid #ff8a3d;color:#ffd0a8;font-family:var(--bang);font-size:1.15em}.lb-coins b{color:#fff;font-weight:400}
+#lobby .lb-gear{width:2.6em;height:2.6em;padding:0;display:grid;place-items:center;border-radius:50%}
+.lb-timers{grid-column:1/-1;display:flex;gap:.5em;flex-wrap:wrap}
+.lb-pill{display:inline-flex;align-items:center;gap:.35em;font-size:.82em;color:var(--lb-sub);background:#0f1330;border-radius:2em;padding:.22em .7em;cursor:pointer}.lb-pill b{color:#fff;font-variant-numeric:tabular-nums}
+.lb-cd.soon{color:#ff8a3d!important;animation:lbPulse 1s ease-in-out infinite}
+@keyframes lbPulse{50%{opacity:.55}}
+/* Raum-Karte */
+.lb-room{position:absolute;top:calc(env(safe-area-inset-top) + 6.4em);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.15em;background:rgba(26,31,69,.92);border:2px solid var(--lb-edge);border-radius:18px;padding:.4em 1.2em .6em;text-align:center}
+.lb-room small{color:var(--lb-sub)}.lb-code{font-family:var(--bang);font-size:2.6em;letter-spacing:.18em;color:#fdd835;text-shadow:0 3px 0 #000;cursor:pointer;line-height:1}
+.lb-roombtns{display:flex;gap:.5em;margin:.25em 0}#lobby .lb-roombtns button{padding:.3em .9em;font-size:.95em}#lobby .lb-roombtns .sec{background:#0f1330}
+/* Bühne und Schilder */
+.lb-stage{position:absolute;left:18%;right:18%;top:20%;bottom:26%;touch-action:none;cursor:grab}
+.lb-tags{position:absolute;inset:0;pointer-events:none!important}
+.lb-tag{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:.25em;white-space:nowrap}
+.lb-tag .ttl{font-family:var(--bang);font-size:1.05em;color:#1a1230;background:#fdd835;padding:.05em .6em;border-radius:.3em;transform:rotate(-3deg);box-shadow:0 3px 0 #a07800}
+.lb-tag .nm{font-family:var(--bang);font-size:1.1em;letter-spacing:.04em;padding:.05em .6em;border-radius:.4em;background:rgba(10,12,30,.8);border-bottom:3px solid var(--c);display:inline-flex;align-items:center;gap:.3em}.lb-tag .nm .ico{color:#7be08a}
+#lobby .lb-free{position:absolute;transform:translate(-50%,-50%);border:2px dashed #6b74a8;background:rgba(10,12,30,.5);box-shadow:none;color:var(--lb-sub);padding:.8em 1em;border-radius:50%;width:6.5em;height:6.5em;font-size:.95em}
+/* Seitenleiste */
+.lb-side{position:absolute;left:calc(env(safe-area-inset-left) + .7em);top:55%;transform:translateY(-50%);display:flex;flex-direction:column;gap:.55em}
+#lobby .lb-side button{background:none;border:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:.2em;font-size:.82em;padding:0;text-shadow:0 2px 0 #000;width:5.6em}
+.lb-side span{position:relative;display:grid;place-items:center;width:3.4em;height:3.4em;min-width:48px;min-height:48px;border-radius:50%;background:var(--lb-face);border:2px solid var(--lb-edge);box-shadow:0 4px 0 #05070f;transition:transform .08s}
+.lb-side button:active span{transform:translateY(3px)}
+.lb-side .ico{width:1.6em;height:1.6em}
+.lb-side .dot{position:absolute;top:-2px;right:-2px;width:.8em;height:.8em;border-radius:50%;background:#ff3d57;border:2px solid #0d1020}
+.lb-side .badge{position:absolute;bottom:-.5em;left:50%;transform:translateX(-50%);font-style:normal;font-family:var(--bang);font-size:.85em;background:#43a047;color:#fff;border-radius:1em;padding:0 .45em;line-height:1.4}
+/* SPIELEN */
+.lb-play{position:absolute;right:calc(env(safe-area-inset-right) + 1em);bottom:calc(env(safe-area-inset-bottom) + 1em);display:flex;flex-direction:column;align-items:flex-end;gap:.55em}
+#lobby .lb-mode{display:inline-flex;align-items:center;gap:.5em;padding:.4em .9em;border-radius:2em;font-size:1em;background:rgba(26,31,69,.95)}
+.lb-mode i{width:.75em;height:.75em;border-radius:50%;display:inline-block}
+#lobby .lb-go{min-height:64px;padding:0 1.8em;font-size:2.3em;color:#2a1200;border:3px solid #fff3c4;background:linear-gradient(180deg,#ffd54a,#ff8a3d);box-shadow:0 6px 0 #a2470f,0 0 26px rgba(255,170,60,.5);animation:lbGo 1.6s ease-in-out infinite;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+#lobby .lb-go:active{box-shadow:0 2px 0 #a2470f;transform:translateY(4px)}
+#lobby .lb-go.ready{background:linear-gradient(180deg,#7be08a,#2e9b3e);box-shadow:0 6px 0 #1b5e20,0 0 26px rgba(80,220,110,.5);color:#062b0b}
+@keyframes lbGo{50%{transform:scale(1.04)}}
+.lb-hint{position:absolute;right:105%;bottom:.6em;font-family:var(--bang);font-size:1.5em;color:#fdd835;white-space:nowrap;text-shadow:0 3px 0 #000;transform:rotate(-6deg);animation:lbHint 1s ease-in-out infinite alternate;pointer-events:none}
+.lb-hint::after{content:"";display:inline-block;width:1.4em;height:.9em;margin-left:.2em;background:#fdd835;clip-path:polygon(0 35%,60% 35%,60% 0,100% 50%,60% 100%,60% 65%,0 65%)}
+@keyframes lbHint{to{transform:rotate(-6deg) translateX(.4em)}}
+/* Auswahl-Fenster */
+.lb-sheet{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,7,18,.72);z-index:30;padding:calc(env(safe-area-inset-top) + .6em) .6em calc(env(safe-area-inset-bottom) + .6em)}
+.lb-sheet.on{display:flex;animation:lbFade .2s}@keyframes lbFade{from{opacity:0}}
+.lb-sheet-in{background:var(--lb-face);border:2px solid var(--lb-edge);border-radius:18px;padding:.8em 1em 1em;width:min(48em,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:.55em;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.lb-sheet.small .lb-sheet-in{width:min(22em,100%)}
+.lb-sheet h2,.lb-sheet h3{font-family:var(--bang);letter-spacing:.05em;margin:.1em 0;text-shadow:0 2px 0 #000}.lb-sheet h2{font-size:1.8em;text-align:center}.lb-sheet h3{font-size:1.25em;color:var(--lb-sub)}
+.lb-sheet button{font-family:var(--bang);letter-spacing:.04em;color:#fff;border:2px solid var(--lb-edge);background:#232a5c;border-radius:14px;box-shadow:0 4px 0 #05070f;padding:.55em 1em;font-size:1.1em;cursor:pointer;display:flex;align-items:center;gap:.5em;justify-content:center}
+.lb-sheet button:active{transform:translateY(3px);box-shadow:0 1px 0 #05070f}
+.lb-cards{display:flex;gap:.8em;overflow-x:auto;scroll-snap-type:x mandatory;padding:.6em .3em 1em}
+.lb-sheet .lb-card{flex:none;scroll-snap-align:center;width:clamp(150px,24vw,220px);min-height:clamp(210px,40vh,300px);flex-direction:column;justify-content:flex-start;gap:.45em;padding:.8em .7em;background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 28%,#1a1f45),#141838);border-top:5px solid var(--mc);transition:transform .15s,box-shadow .15s;text-align:center}
+.lb-card .art{width:100%;aspect-ratio:3/2;display:grid;place-items:center;background:rgba(0,0,0,.25);border-radius:12px}.lb-card .art svg{width:88%;height:auto}
+.lb-card b{font-weight:400;font-size:1.35em;line-height:1.05}.lb-card small{font-family:"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;font-size:.62em;color:#d5daf5;line-height:1.3}.lb-card em{font-style:normal;font-size:.8em;color:var(--mc);margin-top:auto}
+.lb-sheet .lb-card.on{transform:scale(1.05);box-shadow:0 4px 0 #05070f,0 0 0 3px var(--mc),0 0 24px var(--mc)}
+.lb-arenas{display:flex;gap:.6em;overflow-x:auto;padding:.3em .2em .6em}
+.lb-sheet .lb-arena{flex:none;flex-direction:column;gap:.25em;background:none;border:0;box-shadow:none;padding:0;font-size:.95em}
+.lb-arena span{display:grid;place-items:center;width:3.4em;height:3.4em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3 0,transparent 45%),var(--ac);border:3px solid #0d1020;box-shadow:0 4px 0 #05070f}.lb-arena span .ico{width:1.7em;height:1.7em;color:#0d1020}
+.lb-arena small{font-family:"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;font-size:.68em;color:var(--lb-sub)}
+.lb-arena.on span{border-color:#fff;box-shadow:0 4px 0 #05070f,0 0 16px var(--ac)}.lb-arena.on small{color:#fff}
+.lb-sheet .lb-more{background:none;box-shadow:none;border:2px dashed var(--lb-edge);font-size:1em}
+.lb-seg{display:flex;align-items:center;justify-content:space-between;gap:.6em;flex-wrap:wrap}.lb-seg>span{color:var(--lb-sub);font-size:.95em}
+.lb-seg div{display:flex;gap:.3em;flex-wrap:wrap}.lb-sheet .lb-seg button{padding:.35em .75em;font-size:.95em;background:#0f1330}.lb-sheet .lb-seg button.on{background:#1e88e5;border-color:#7cc2ff}
+.lb-sheet .lb-done{background:linear-gradient(180deg,#ffd54a,#ff8a3d);color:#2a1200;border-color:#fff3c4;box-shadow:0 4px 0 #a2470f;font-size:1.4em;margin-top:.3em}
+/* Übergang */
+#lb-splash{position:fixed;inset:0;pointer-events:none;z-index:90;background:var(--sc,#e53935);clip-path:circle(0% at 50% 85%);opacity:1}
+#lb-splash.in{transition:clip-path .38s cubic-bezier(.6,0,.4,1);clip-path:circle(150% at 50% 85%)}
+#lb-splash.out{clip-path:circle(150% at 50% 85%);opacity:0;transition:opacity .45s}
+/* Hereinfliegen */
+#lobby.enter .fly-t{animation:lbFlyT .32s ease-out both}#lobby.enter .fly-l{animation:lbFlyL .32s .05s ease-out both}#lobby.enter .fly-b{animation:lbFlyB .32s .1s ease-out both}
+@keyframes lbFlyT{from{transform:translateY(-120%);opacity:0}}@keyframes lbFlyB{from{transform:translateY(140%);opacity:0}}
+@keyframes lbFlyL{from{transform:translate(-140%,-50%);opacity:0}to{transform:translate(0,-50%)}}
+.lb-room.fly-t{animation:none!important}
+/* Hochformat */
+@media (orientation:portrait){
+  .lb-stage{left:8%;right:8%;top:17%;bottom:36%}
+  .lb-side{top:auto;left:.5em;right:.5em;bottom:calc(env(safe-area-inset-bottom) + 11.2em);transform:none;flex-direction:row;justify-content:space-around}
+  #lobby.enter .fly-l{animation-name:lbFlyB}
+  #lobby .lb-side button{width:auto;font-size:.72em}
+  .lb-play{left:50%;right:auto;transform:translateX(-50%);align-items:center;bottom:calc(env(safe-area-inset-bottom) + .8em);width:min(90vw,24em)}
+  #lobby .lb-go{width:100%}
+  .lb-hint{right:auto;left:50%;bottom:105%;transform:translateX(-50%) rotate(-4deg);font-size:1.3em}
+  @keyframes lbHint{to{transform:translateX(-50%) rotate(-4deg) translateY(-.3em)}}
+  .lb-hint::after{transform:rotate(90deg)}
+  .lb-room{top:calc(env(safe-area-inset-top) + 7.2em)}
+}
+@media (orientation:landscape) and (max-height:430px){
+  .lb-top{padding:.3em .6em;gap:.3em .6em}.lb-lv{width:2.1em;height:2.1em}
+  .lb-side{gap:.15em;top:calc(env(safe-area-inset-top) + 72px);transform:none}.lb-side span{width:48px;height:48px}#lobby .lb-side button{font-size:.72em;gap:.05em}
+  #lobby.enter .fly-l{animation-name:lbFlyB}
+  #lobby .lb-go{font-size:1.9em}
+  .lb-room{top:calc(env(safe-area-inset-top) + 5.4em);padding:.25em 1em .4em}.lb-code{font-size:2em}
+}
+.lb-cards,.lb-arenas{flex:none;scrollbar-width:none}.lb-cards::-webkit-scrollbar,.lb-arenas::-webkit-scrollbar{display:none}
+.lb-sheet .lb-card,.lb-sheet .lb-arena{flex-shrink:0}.lb-sheet-in>*{flex-shrink:0}
+.lb-sheet-in{scrollbar-width:thin;scrollbar-color:#3a4280 transparent}.lb-sheet-in::-webkit-scrollbar{width:6px}.lb-sheet-in::-webkit-scrollbar-thumb{background:#3a4280;border-radius:3px}
 </style>
 </head><body>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -242,6 +355,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
     cool: ['M12 21a9 9 0 100-18 9 9 0 000 18z', 'f:M5 9h14v1.5a3 3 0 01-6 0V10h-2v.5a3 3 0 01-6 0z', 'M9 16c2 1.5 4 1.5 6 0'],
     globe: ['M12 21a9 9 0 100-18 9 9 0 000 18z', 'M3 12h18', 'M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
     play: ['f:M7 4l13 8-13 8z'],
+    gear: ['M12 15a3 3 0 100-6 3 3 0 000 6z', 'M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z'],
     can: ['M8 9h8v12H8z', 'M8 13h8', 'M10 9V6h4v3', 'M11 6V4h2', 'f:M17 3.5a1 1 0 100-2 1 1 0 000 2zM20 5a1 1 0 100-2 1 1 0 000 2zM19 8a1 1 0 100-2 1 1 0 000 2z'],
     bag: ['M5 8h14l-1 13H6z', 'M9 8V6a3 3 0 016 0v2'],
     gift: ['M3 9h18v4H3z', 'M5 13h14v8H5z', 'M12 9v12', 'M12 9C10 5 6 5 6 7.5S10 9 12 9c2 0 6 1 6-1.5S14 5 12 9'],
@@ -476,7 +590,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
   const SHADOW = 2048, MAXP = 4000;
   class Renderer {
     constructor(canvas) {
-      const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
+      const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
       if (!gl) throw new Error('WebGL2 wird von diesem Gerät nicht unterstützt');
       this.gl = gl; this.cv = canvas;
       this.main = compile(gl, VS_MAIN, FS_MAIN); this.depth = compile(gl, VS_DEPTH, FS_DEPTH);
@@ -539,9 +653,12 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
       for (const it of this.list) { if (!it.cast) continue; gl.uniformMatrix4fv(this.depth.u.uModel, false, it.model); gl.bindVertexArray(it.m.vao); gl.drawElements(gl.TRIANGLES, it.m.n, gl.UNSIGNED_SHORT, 0); }
       // 2) Himmel
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-      gl.clearColor(...this.fog.col, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST); gl.useProgram(this.sky.p); gl.uniform3fv(this.sky.u.uTop, this.skyTop); gl.uniform3fv(this.sky.u.uBot, this.skyBot);
-      gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
+      if (this.transparent) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }   // Lobby: Graffiti-Wand dahinter sichtbar
+      else {
+        gl.clearColor(...this.fog.col, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.disable(gl.DEPTH_TEST); gl.useProgram(this.sky.p); gl.uniform3fv(this.sky.u.uTop, this.skyTop); gl.uniform3fv(this.sky.u.uBot, this.skyBot);
+        gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
+      }
       // 3) Szene
       const u = this.main.u; gl.useProgram(this.main.p);
       gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniformMatrix4fv(u.uLVP, false, lvp);
@@ -557,7 +674,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
         gl.bindVertexArray(it.m.vao); gl.drawElements(gl.TRIANGLES, it.m.n, gl.UNSIGNED_SHORT, 0);
       } };
       gl.disable(gl.BLEND); drawList(this.list);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); drawList(this.alphaList);
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); drawList(this.alphaList);
       // 4) Partikel
       const n = Math.min(parts.length, MAXP);
       if (n) {
@@ -568,6 +685,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
         gl.drawArrays(gl.POINTS, 0, n);
       }
       gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null);
+      if (!this.transparent) { gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true); }   // im Spiel immer deckend
       this.list = []; this.alphaList = [];
     }
   }
@@ -1086,7 +1204,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
       }
       // Markierung über dem Kopf
       const mk = [head[0], head[1] + 0.6 + Math.sin(t * 4 + this.idx) * 0.06, head[2]];
-      R.draw('cone', M.mmul(M.trs(mk, t * 2, [0.26, 0.3, 0.26]), new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1])), this.col, { emis: this.col.map((c) => c * 0.35), noShadow: true });
+      if (!this.noMarker) R.draw('cone', M.mmul(M.trs(mk, t * 2, [0.26, 0.3, 0.26]), new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1])), this.col, { emis: this.col.map((c) => c * 0.35), noShadow: true });
     }
   }
   S3.Fighter = Fighter;
@@ -5654,6 +5772,398 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-a
       UI.action('intro-start');
       if (TEST === 'host') UI.action('net-create'); else UI.action('net-join');
     }, 300);
+  });
+})();
+</script>
+<script>
+/* lobby.js – Lobby als Startbildschirm (Graffiti-Streetart trifft Mobile-Game).
+   Die eigene Figur steht in 3D auf einem Podest vor einer gesprühten Backsteinwand. Oben Level, Farbdosen, Countdowns;
+   unten SPIELEN mit Modus-Auswahl; links bzw. unten die Seitenleiste. Im Online-Raum stehen die Freunde daneben. */
+(function () {
+  'use strict';
+  const S3 = window.S3, M = S3.M;
+  const ic = (n) => S3.icon(n);
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const GRAF = ['#e53935', '#43a047', '#1e88e5', '#fdd835'];
+  const MODES = [
+    { id: 'ffa', name: 'Jeder gegen jeden', col: '#e53935', icon: 'ffa', txt: 'Alle gegen alle. Wer zuletzt steht, gewinnt die Runde.', pl: '2 bis 4 Spieler' },
+    { id: '3v1', name: '3 gegen 1', col: '#fdd835', icon: 'giant', txt: 'Einer wird zum Riesen, die anderen drei halten zusammen.', pl: '4 Spieler' },
+    { id: 'train', name: 'Training', col: '#43a047', icon: 'target', txt: 'Üben gegen die Noob-KI, mit 5 Leben und ohne Druck.', pl: '1 gegen 1 KI' },
+    { id: 'online', name: 'Online mit Freunden', col: '#1e88e5', icon: 'globe', txt: 'Raum erstellen, Code schicken, gemeinsam spielen.', pl: 'Raum-Code, bis 4' },
+  ];
+  const ARENA_COL = ['#7ec8ff', '#ff7043', '#bfe6fa', '#6a5acd', '#9aa6ff', '#7bc96f'];
+  const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } } };
+  const userId = () => (S3.Accounts && S3.Accounts.cur) || 'guest';
+
+  // ------------------------------------------------------------ Hintergrund: gesprühte Backsteinwand
+  function makeWall() {
+    const cv = document.createElement('canvas'), W = 1400, H = 900; cv.width = W; cv.height = H;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#0d1020'; x.fillRect(0, 0, W, H);
+    const bw = 120, bh = 46;
+    for (let r = 0; r * bh < H; r++) for (let c = -1; c * bw < W; c++) {
+      const ox = (r % 2) * bw / 2, l = 15 + Math.random() * 9;
+      x.fillStyle = `hsl(${232 + Math.random() * 10},28%,${l}%)`; x.fillRect(c * bw + ox + 3, r * bh + 3, bw - 6, bh - 6);
+    }
+    const splat = (cx, cy, rad, col) => {
+      x.fillStyle = col; x.globalAlpha = 0.22;
+      x.beginPath(); x.arc(cx, cy, rad, 0, 6.29); x.fill();
+      for (let i = 0; i < 16; i++) { const a = Math.random() * 6.29, d = rad * (0.9 + Math.random() * 0.9); x.beginPath(); x.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rad * (0.06 + Math.random() * 0.14), 0, 6.29); x.fill(); }
+      for (let i = 0; i < 3; i++) { const dx = cx + (Math.random() - 0.5) * rad, len = rad * (0.5 + Math.random()); x.fillRect(dx, cy, rad * 0.06, len); }
+      x.globalAlpha = 1;
+    };
+    for (let i = 0; i < 11; i++) splat(Math.random() * W, Math.random() * H, 30 + Math.random() * 70, GRAF[i % 4]);
+    const words = ['STICK', 'FURY', 'BOOM', 'SPLAT', 'K.O.', 'BRAWL', 'TAG', 'RUSH'];
+    for (let i = 0; i < 9; i++) {
+      x.save(); x.translate(Math.random() * W, Math.random() * H); x.rotate((Math.random() - 0.5) * 0.5);
+      x.font = `${50 + Math.random() * 60}px Bangers, Impact, sans-serif`; x.globalAlpha = 0.16;
+      x.lineWidth = 6; x.strokeStyle = '#000'; x.strokeText(words[i % words.length], 0, 0);
+      x.fillStyle = GRAF[(i + 1) % 4]; x.fillText(words[i % words.length], 0, 0); x.restore();
+    }
+    return cv.toDataURL('image/jpeg', 0.82);
+  }
+
+  // ------------------------------------------------------------ 3D-Szene: Figuren auf Podesten
+  const Scene = {
+    figs: [], parts: [], t: 0, yawUser: 0, last: 0,
+    fakeG(f) { return { demo: false, state: 'lobby', winner: null, time: 0, world: { groundAt: () => 0 }, part: (p, v, col, size, life, g, drag) => { if (this.parts.length < 900) this.parts.push({ p: p.slice(), v: v.slice(), col, size, life, max: life, g: g === undefined ? 14 : g, drag: drag || 0.985, a: 1 }); }, sound() {}, cfg: {}, fighters: [f] }; },
+    makeFig(idx, slot, me) {
+      const g = S3.game, f = new S3.Fighter(g, idx, true);
+      f.g = this.fakeG(f); f.hk = me ? 0 : 20 + idx; f.slot = slot; f.me = me; f.noMarker = true;
+      f.p = [slot * 2.7, me ? 3.2 : 0, slot ? -0.7 - Math.abs(slot) * 0.3 : 0]; f.v = [0, 0, 0]; f.onGround = !me; f.yaw = 0; f.landed = !me;
+      return f;
+    },
+    loadout(f, d) { // Aussehen aus dem Spielstand (eigene Figur) oder aus dem Raum (Freunde)
+      const Rw = S3.Rewards, get = (id) => (id && Rw.owns(id) ? Rw.BY[id] : null);
+      if (d) { const it = d.skin && Rw.BY[d.skin]; f.skin = it ? it.d : null; f.rwRing = null; f.rwPose = 'cheer'; f.rwTitle = null; f.melee = null; f.gun = null; f.active = 'none'; return; }
+      const eq = Rw.p.eq, sk = get(eq.skin), ri = get(eq.ring), po = get(eq.pose), ti = get(eq.title);
+      f.skin = sk ? sk.d : null; f.rwRing = ri ? ri.d : null; f.rwPose = po ? po.d.po : 'cheer'; f.rwTitle = ti ? ti.name : null;
+      f.melee = null; f.gun = null; f.active = 'none'; f.rwW = null;
+      const w = Object.keys(eq.weapon || {}).find((k) => get(eq.weapon[k]));
+      if (w && S3.W.byId[w]) { const def = S3.W.byId[w]; f.rwW = { [w]: get(eq.weapon[w]).d.st }; if (def.kind === 'gun') { f.gun = { def, ammo: def.mag || 10, reserve: 0 }; f.active = 'gun'; } else { f.melee = { def }; f.active = 'melee'; } }
+      f.skinKey = eq.skin || 'std';
+    },
+    build() {
+      const Net = S3.Net, room = Net && Net.role, list = [];
+      if (room) {
+        const players = this.roster();
+        players.forEach((p, i) => list.push({ idx: p.idx, me: p.me, data: p.me ? null : p, slot: [0, -1, 1, -2][i] }));
+      } else list.push({ idx: 0, me: true, slot: 0 });
+      const key = JSON.stringify(list.map((x) => [x.idx, x.me, x.slot, x.data && x.data.skin]));
+      if (key === this.key) return; this.key = key;
+      const old = this.figs.find((f) => f.me);
+      this.figs = list.map((x) => { const f = x.me && old && old.slot === x.slot ? old : this.makeFig(x.idx, x.slot, x.me); if (x.me) this.loadout(f); else this.loadout(f, x.data); f.netData = x.data; return f; });
+    },
+    roster() {
+      const Net = S3.Net, me = Net.myName();
+      if (Net.role === 'host') return [{ idx: 0, me: true, name: me }].concat(Net.guests.filter((g) => g.ready).map((g, k) => ({ idx: k + 1, me: false, name: g.name, ready: !!g.isReady, skin: g.skin })));
+      const r = Net.roster || []; const mi = r.findIndex((p) => p.you);
+      if (!r.length) return [{ idx: 0, me: true, name: me }];
+      // eigene Figur in die Mitte
+      const out = [{ idx: r[mi] ? r[mi].idx : 0, me: true, name: me }];
+      r.forEach((p, i) => { if (i !== mi) out.push({ idx: p.idx, me: false, name: p.name, ready: p.ready, skin: p.skin, host: p.host }); });
+      return out;
+    },
+    burst(f, col, n, spd) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.29, s = spd * (0.4 + Math.random()); this.parts.push({ p: [f.p[0] + Math.cos(a) * 0.3, f.p[1] + 1 + Math.random(), f.p[2] + Math.sin(a) * 0.3], v: [Math.cos(a) * s, 2 + Math.random() * 4, Math.sin(a) * s], col, size: 0.12 + Math.random() * 0.14, life: 1 + Math.random() * 0.6, max: 1.5, g: 9, drag: 0.96, a: 1 }); } },
+    dust(f) { for (let i = 0; i < 26; i++) { const a = Math.random() * 6.29, s = 1.5 + Math.random() * 2.5; this.parts.push({ p: [f.p[0], 0.08, f.p[2]], v: [Math.cos(a) * s, 0.4 + Math.random(), Math.sin(a) * s], col: [0.75, 0.78, 0.9], size: 0.14 + Math.random() * 0.14, life: 0.7, max: 0.7, g: 1, drag: 0.9, a: 1 }); } },
+    update(dt) {
+      this.t += dt;
+      for (const f of this.figs) {
+        const fg = f.g; fg.time = this.t;
+        if (!f.landed) { f.v[1] -= 26 * dt; f.p[1] += f.v[1] * dt; if (f.p[1] <= 0) { f.p[1] = 0; f.v[1] = 0; f.landed = true; f.onGround = true; f.landT = 0.3; this.dust(f); S3.Audio.play('land'); } }
+        else f.p[1] = Math.sin(this.t * 2.2 + f.idx) * 0.015;   // atmen
+        f.landT = Math.max(0, (f.landT || 0) - dt);
+        f.yaw = (f.me ? this.yawUser : -f.slot * 0.35) + Math.sin(this.t * 0.6 + f.idx) * 0.3;   // umschauen
+        const cyc = (this.t + f.idx * 2) % 8;   // alle 8 Sekunden Siegerpose
+        if (f.landed && cyc > 5.5) { fg.state = 'roundEnd'; fg.winner = f; } else { fg.state = 'lobby'; fg.winner = null; }
+        f.phase = 0; f.flash = Math.max(0, (f.flash || 0) - dt);
+      }
+      for (const p of this.parts) { p.life -= dt; p.v[1] -= p.g * dt; p.v = p.v.map((v) => v * Math.pow(p.drag, dt * 60)); p.p[0] += p.v[0] * dt; p.p[1] = Math.max(0.03, p.p[1] + p.v[1] * dt); p.p[2] += p.v[2] * dt; p.a = Math.max(0, Math.min(1, p.life / (p.max * 0.5))); }
+      this.parts = this.parts.filter((p) => p.life > 0);
+    },
+    render(R) {
+      const port = window.innerHeight > window.innerWidth, room = this.figs.length > 1;
+      R.transparent = true;
+      R.sun = [1.05, 1, 0.95]; R.ambTop = [0.42, 0.45, 0.62]; R.ambBot = [0.16, 0.14, 0.24];
+      R.fog = { col: [0.05, 0.06, 0.13], near: 60, far: 140 };
+      const sc = R.shadowCenter, ss = R.shadowSize; R.shadowCenter = [0, 0, 0]; R.shadowSize = 7;
+      for (const f of this.figs) {
+        const big = f.me && !room ? 1 : f.me ? 0.95 : 0.8, ringCol = f.rwRing && f.rwRing.c ? S3.rgb(f.rwRing.c) : f.col, pc = [f.p[0], 0, f.p[2]];
+        R.draw('cyl', M.trs([pc[0], -0.17, pc[2]], 0, [2.4 * big, 0.34, 2.4 * big]), [0.16, 0.17, 0.22]);
+        R.draw('cyl', M.trs([pc[0], -0.42, pc[2]], 0, [2.0 * big, 0.2, 2.0 * big]), [0.1, 0.1, 0.14]);
+        R.draw('cyl', M.trs([pc[0], -0.03, pc[2]], 0, [2.5 * big, 0.06, 2.5 * big]), ringCol, { emis: ringCol.map((c) => c * 0.9 + 0.1), noShadow: true });
+        R.draw('cyl', M.trs([pc[0], -0.5, pc[2]], 0, [4.2 * big, 0.02, 4.2 * big]), ringCol, { alpha: 0.18, emis: ringCol.map((c) => c * 0.6), noShadow: true });
+        R.draw('cone', M.trs([pc[0], -2.2, pc[2]], 0, [2.2 * big, 1.6, 2.2 * big]), ringCol, { alpha: 0.08, emis: ringCol.map((c) => c * 0.5), noShadow: true });
+        f.draw(R, this.t);
+      }
+      const asp = window.innerWidth / Math.max(1, window.innerHeight), fov = port ? 0.8 : 0.72;
+      let cam;
+      if (room) {   // Bildausschnitt so wählen, dass alle Podeste sichtbar sind
+        const xs = this.figs.map((f) => f.p[0]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, hw = (Math.max(...xs) - Math.min(...xs)) / 2 + 1.8;
+        const d = Math.max(port ? 9 : 8, hw / (Math.tan(fov / 2) * asp) * 1.05);
+        cam = { eye: [cx, 1 + d * 0.14, d], at: [cx, port ? 0.4 : 0.9, -0.5], fov };
+      } else cam = { eye: [0, port ? 1.7 : 1.55, port ? 7.8 : 5.8], at: [0, port ? 0.62 : 0.95, 0], fov: port ? 0.78 : 0.72 };
+      R.render(cam, this.parts);
+      R.shadowCenter = sc; R.shadowSize = ss;
+    },
+  };
+
+  // ------------------------------------------------------------ Bedienoberfläche
+  const L = {
+    active: false, pick: false, opts: false,
+    prefs() { return Object.assign({ mode: 'ffa', arena: 'random', local: 1, seenShop: '', hint: false }, ls.get('sb3d_lobby_' + userId(), {})); },
+    savePrefs(p) { ls.set('sb3d_lobby_' + userId(), p); },
+    mount(UI) {
+      const scr = UI.screens.main; scr.classList.add('lobby-scr');
+      const old = scr.querySelector('.panel'); if (old) old.classList.add('lb-hidden');
+      const bg = document.createElement('div'); bg.id = 'lb-bg'; bg.innerHTML = '<i class="fog a"></i><i class="fog b"></i>'; document.body.prepend(bg);
+      setTimeout(() => { bg.style.backgroundImage = `url(${makeWall()})`; }, 50);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { bg.style.backgroundImage = `url(${makeWall()})`; });
+      const el = document.createElement('div'); el.id = 'lobby'; scr.appendChild(el);
+      el.innerHTML = `
+        <div class="lb-top fly-t">
+          <div class="lb-prof" data-a="lb-locker"><span class="lb-lv"></span><span class="lb-who"><b class="lb-name"></b><u><s></s></u></span></div>
+          <div class="lb-right"><span class="lb-coins"></span><button class="lb-gear" data-a="lb-gear" aria-label="Einstellungen">${ic('gear')}</button></div>
+          <div class="lb-timers"><span class="lb-pill" data-a="lb-quests">${ic('timer')} Aufgaben neu in <b class="lb-cd"></b></span><span class="lb-pill" data-a="lb-shop">${ic('timer')} Shop neu in <b class="lb-cd"></b></span></div>
+        </div>
+        <div class="lb-room fly-t"></div>
+        <div class="lb-stage"></div>
+        <div class="lb-tags"></div>
+        <nav class="lb-side fly-l">
+          <button data-a="lb-shop"><span>${ic('bag')}<i class="dot"></i></span>Shop</button>
+          <button data-a="lb-locker"><span>${ic('stick')}</span>Mein Stickman</button>
+          <button data-a="lb-quests"><span>${ic('list')}<i class="dot"></i><em class="badge"></em></span>Aufgaben</button>
+          <button data-a="stats"><span>${ic('chart')}</span>Statistik</button>
+          <button data-a="lb-online"><span>${ic('globe')}</span>Online</button>
+        </nav>
+        <div class="lb-play fly-b">
+          <button class="lb-mode" data-a="lb-pick"></button>
+          <button class="lb-go" data-a="lb-go"><span>SPIELEN</span></button>
+          <div class="lb-hint">Tippe auf SPIELEN</div>
+        </div>
+        <div class="lb-sheet" id="lb-pick"></div>
+        <div class="lb-sheet small" id="lb-gearm"></div>
+        <div id="lb-splash"></div>`;
+      this.el = el;
+      // Figur drehen (wischen) oder antippen (Mein Stickman)
+      const st = el.querySelector('.lb-stage'); let down = null;
+      st.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, yaw: Scene.yawUser, moved: false }; st.setPointerCapture(e.pointerId); });
+      st.addEventListener('pointermove', (e) => { if (!down) return; const dx = e.clientX - down.x; if (Math.abs(dx) > 8) down.moved = true; if (down.moved) Scene.yawUser = down.yaw + dx * 0.012; });
+      st.addEventListener('pointerup', () => { if (down && !down.moved) UI.action('lb-locker'); down = null; });
+      setInterval(() => { if (this.active) this.tick1s(); }, 1000);
+    },
+    // ---------------------------------------------------------- Anzeigen
+    render() {
+      const el = this.el, Rw = S3.Rewards, P = Rw.p, pr = this.prefs(), Net = S3.Net, room = Net && Net.role;
+      Rw.ensureDay();
+      el.querySelector('.lb-lv').textContent = P.lvl;
+      const A = S3.Accounts; el.querySelector('.lb-name').textContent = A && A.cur && A.cur !== 'guest' ? A.name() : 'Gast';
+      el.querySelector('.lb-who s').style.width = Math.round((P.lvl >= Rw.MAXLV ? 1 : P.ep / Rw.need(P.lvl)) * 100) + '%';
+      el.querySelector('.lb-coins').innerHTML = `${ic('can')}<b>${P.coins.toLocaleString('de-DE')}</b>`;
+      const done = P.day.quests.filter((q) => q.done).length;
+      el.querySelector('[data-a=lb-quests] .badge').textContent = done + '/' + P.day.quests.length;
+      el.querySelector('[data-a=lb-quests] .dot').style.display = Rw.dailyPending() ? '' : 'none';
+      el.querySelector('[data-a=lb-shop] .dot').style.display = P.offers.date !== pr.seenShop ? '' : 'none';
+      // Modus und Knopf
+      const m = MODES.find((x) => x.id === (room ? 'online' : pr.mode)) || MODES[0];
+      const ar = pr.arena === 'random' ? 'Zufall' : S3.ARENAS[pr.arena] ? S3.ARENAS[pr.arena].name : 'Zufall';
+      const go = el.querySelector('.lb-go span'), goB = el.querySelector('.lb-go');
+      goB.classList.remove('ready');
+      if (room) {
+        const host = Net.role === 'host', hm = MODES.find((x) => x.id === (pr.mode === 'online' || pr.mode === 'train' ? 'ffa' : pr.mode));
+        el.querySelector('.lb-mode').innerHTML = host ? `<i style="background:${hm.col}"></i>${hm.name.toUpperCase()} · ${esc(ar)}` : '<i style="background:#1e88e5"></i>Der Host wählt Modus und Arena';
+        go.textContent = host ? 'STARTEN' : Net.meReady ? 'BEREIT' : 'BEREIT?';
+        if (!host && Net.meReady) goB.classList.add('ready');
+      } else {
+        el.querySelector('.lb-mode').innerHTML = `<i style="background:${m.col}"></i>${m.name.toUpperCase()}${m.id === 'train' ? '' : ' · ' + esc(ar)}`;
+        go.textContent = 'SPIELEN';
+      }
+      el.querySelector('.lb-hint').style.display = pr.hint || room ? 'none' : '';
+      this.renderRoom(); this.tick1s();
+    },
+    renderRoom() {
+      const box = this.el.querySelector('.lb-room'), Net = S3.Net;
+      if (!Net || !Net.role) { box.innerHTML = ''; box.style.display = 'none'; return; }
+      box.style.display = '';
+      const n = Scene.roster().length;
+      box.innerHTML = `<small>Raum-Code</small><b class="lb-code" data-a="lb-copy">${esc(Net.code || '…')}</b><small class="lb-st">${esc(Net.status || '')}</small><span class="lb-roombtns"><button data-a="lb-share">Einladen</button><button class="sec" data-a="lb-leave">Verlassen</button></span><small>${n} / 4 im Raum</small>`;
+    },
+    tick1s() {
+      const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), s = Math.max(0, Math.floor((mid - now) / 1000));
+      const t = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((v) => String(v).padStart(2, '0')).join(':');
+      this.el.querySelectorAll('.lb-cd').forEach((b) => { b.textContent = t; b.classList.toggle('soon', s < 3600); });
+      // Online: Raum-Infos an die Gäste, Aussehen an den Host
+      const Net = S3.Net;
+      if (Net && Net.role === 'host') {
+        const r = [{ idx: 0, name: Net.name, host: true, ready: true, skin: S3.Rewards.p.eq.skin }].concat(Net.guests.filter((g) => g.ready).map((g, k) => ({ idx: k + 1, name: g.name, ready: !!g.isReady, skin: g.skin || null })));
+        const j = JSON.stringify(r); if (j !== this.lastRoster) { this.lastRoster = j; Net.guests.forEach((g, k) => { try { g.c.send({ t: 'roster', players: r.map((p) => Object.assign({}, p, { you: p.idx === k + 1 })) }); } catch (e) { /* ignore */ } }); }
+      }
+      if (Net && Net.role === 'guest' && Net.welcomed && Net.host && !Net.sentLook) { Net.sentLook = true; try { Net.host.send({ t: 'ready', v: !!Net.meReady, skin: S3.Rewards.p.eq.skin }); } catch (e) { /* ignore */ } }
+      if (this.active) { Scene.build(); this.renderRoom(); }
+    },
+    tags() { // Namens- und Titel-Schilder über den Köpfen
+      const box = this.el.querySelector('.lb-tags'), R = S3.game.R; if (!R.vp) return;
+      const W0 = window.innerWidth, H0 = window.innerHeight, Net = S3.Net, room = Net && Net.role; let h = '';
+      for (const f of Scene.figs) {
+        const s = M.project(R.vp, [f.p[0], f.p[1] + 2.35, f.p[2]]); if (!s.vis) continue;
+        const name = f.me ? (room ? Net.myName() : '') : (f.netData && f.netData.name) || '';
+        const title = f.me ? f.rwTitle : null, ready = f.netData && (f.netData.ready || f.netData.host);
+        if (!name && !title) continue;
+        h += `<div class="lb-tag" style="left:${(s.x * W0).toFixed(0)}px;top:${(s.y * H0).toFixed(0)}px">${title ? `<span class="ttl">${esc(title)}</span>` : ''}${name ? `<span class="nm" style="--c:${f.colHex}">${esc(name)}${room && !f.me ? (ready ? ' ' + ic('check') : '') : ''}</span>` : ''}</div>`;
+      }
+      if (room) { // freie Plätze
+        const used = Scene.figs.map((f) => f.slot);
+        for (const sl of [-1, 1]) if (!used.includes(sl)) { const s = M.project(R.vp, [sl * 2.7, 0.9, -0.7 - Math.abs(sl) * 0.3]); if (s.vis) h += `<button class="lb-free" data-a="lb-share" style="left:${(s.x * W0).toFixed(0)}px;top:${(s.y * H0).toFixed(0)}px">+ Einladen</button>`; }
+      }
+      if (box._h !== h) { box._h = h; box.innerHTML = h; }
+    },
+    // ---------------------------------------------------------- Modus-Auswahl
+    renderPick() {
+      const pr = this.prefs(), c = S3.UI.cfg, el = document.getElementById('lb-pick');
+      const art = (m) => ({
+        ffa: '<svg viewBox="0 0 120 80"><g stroke-width="5" stroke-linecap="round" fill="none">' + [[30, '#e53935'], [55, '#1e88e5'], [80, '#43a047'], [100, '#fdd835']].map(([x, c2], i) => `<g stroke="${c2}" transform="rotate(${(i - 1.5) * 12} ${x} 60)"><circle cx="${x}" cy="22" r="7" fill="${c2}"/><path d="M${x} 29v22M${x} 51l-8 16M${x} 51l8 16M${x} 36l-11 8M${x} 36l11 8"/></g>`).join('') + '</g></svg>',
+        giant: '<svg viewBox="0 0 120 80"><g stroke-linecap="round" fill="none">' + [18, 34, 50].map((x) => `<g stroke="#e3ecf7" stroke-width="4"><circle cx="${x}" cy="42" r="5" fill="#e3ecf7"/><path d="M${x} 47v14M${x} 61l-5 10M${x} 61l5 10M${x} 52l-7 5M${x} 52l7 5"/></g>`).join('') + '<g stroke="#fdd835" stroke-width="7"><circle cx="90" cy="22" r="11" fill="#fdd835"/><path d="M90 33v24M90 57l-10 18M90 57l10 18M90 40l-16 10M90 40l16 10"/></g><path d="M80 9l4 -7 6 6 6 -6 4 7z" fill="#ffc21a"/></g></svg>',
+        target: '<svg viewBox="0 0 120 80"><circle cx="60" cy="40" r="30" fill="none" stroke="#43a047" stroke-width="6"/><circle cx="60" cy="40" r="18" fill="none" stroke="#e3ecf7" stroke-width="6"/><circle cx="60" cy="40" r="7" fill="#43a047"/></svg>',
+        globe: `<svg viewBox="0 0 120 80"><g transform="translate(36 6) scale(2.8)" fill="none" stroke="#1e88e5" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></g></svg>`,
+      }[m.icon]);
+      const cur = pr.mode;
+      const cards = MODES.map((m) => `<button class="lb-card${m.id === cur ? ' on' : ''}" style="--mc:${m.col}" data-a="lb-mode" data-v="${m.id}"><span class="art">${art(m)}</span><b>${m.name}</b><small>${m.txt}</small><em>${m.pl}</em></button>`).join('');
+      const arenas = [['random', 'Zufall', 'dice', '#cdd3f5']].concat(S3.ARENAS.map((a, i) => [i, a.name, null, ARENA_COL[i]]));
+      const arh = arenas.map(([v, n, icn, col]) => `<button class="lb-arena${String(pr.arena) === String(v) ? ' on' : ''}" data-a="lb-arena" data-v="${v}" style="--ac:${col}"><span>${icn ? ic(icn) : S3.emo(S3.ARENAS[v].icon)}</span><small>${n}</small></button>`).join('');
+      const seg = (label, key, opts, val) => `<div class="lb-seg"><span>${label}</span><div>${opts.map(([v, t]) => `<button class="${String(val) === String(v) ? 'on' : ''}" data-a="lb-opt" data-k="${key}" data-v="${v}">${t}</button>`).join('')}</div></div>`;
+      let more = '';
+      if (this.opts) {
+        more += seg('KI-Stärke', 'difficulty', [['noob', 'Noob'], ['easy', 'Leicht'], ['medium', 'Mittel'], ['hard', 'Schwer']], c.difficulty);
+        more += seg('Leben pro Runde', 'lives', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], c.lives);
+        more += seg('Siege zum Gewinnen', 'wins', [[3, '3'], [5, '5'], [7, '7']], c.wins);
+        if (pr.mode === 'ffa') more += seg('KI-Gegner', 'ais', [[1, '1'], [2, '2'], [3, '3']], c.ais);
+        if (pr.mode === 'ffa' || pr.mode === '3v1') more += seg('Spieler an diesem Gerät', 'local', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], pr.local);
+        more += seg('Handy-Steuerung', 'touchMode', [['simple', 'Einfach'], ['pro', 'Profi']], c.touchMode);
+      }
+      el.innerHTML = `<div class="lb-sheet-in"><h2>Modus wählen</h2><div class="lb-cards">${cards}</div>
+        ${pr.mode === 'online' || pr.mode === 'train' ? '' : `<h3>Arena</h3><div class="lb-arenas">${arh}</div>`}
+        <button class="lb-more" data-a="lb-more">${this.opts ? 'Weniger Optionen' : 'Mehr Optionen'}</button>${more}
+        <button class="lb-done" data-a="lb-done">Fertig</button></div>`;
+      const on = el.querySelector('.lb-card.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    },
+    renderGear() {
+      const el = document.getElementById('lb-gearm'), fs = document.fullscreenEnabled || document.webkitFullscreenEnabled, A = S3.Accounts;
+      el.innerHTML = `<div class="lb-sheet-in"><h2>Einstellungen</h2>
+        <button data-a="music">${ic('note')} Musik ${S3.Music && S3.Music.on === false ? 'einschalten' : 'ausschalten'}</button>
+        ${fs ? `<button data-a="fullscreen">${ic('jump')} Vollbild</button>` : ''}
+        <button data-a="controls">${ic('gun')} Steuerung</button>
+        ${A ? `<button data-a="acc-logout">${ic('stick')} ${A.cur === 'guest' ? 'Anmelden' : 'Abmelden'}</button>` : ''}
+        <button class="lb-done" data-a="lb-gear-x">Schließen</button></div>`;
+    },
+    // ---------------------------------------------------------- Spielen
+    play() {
+      const UI = S3.UI, c = UI.cfg, pr = this.prefs(), Net = S3.Net;
+      pr.hint = true; this.savePrefs(pr);
+      if (Net && Net.role === 'host') { this.splash(() => { const mode = pr.mode === '3v1' ? '3v1' : 'ffa'; Object.assign(c, { gmode: mode, arena: pr.arena, fill: true }); Net.hostStart(c); }); return; }
+      if (Net && Net.role === 'guest') { Net.meReady = !Net.meReady; try { Net.host.send({ t: 'ready', v: Net.meReady, skin: S3.Rewards.p.eq.skin }); } catch (e) { /* ignore */ } this.render(); return; }
+      if (pr.mode === 'online') { UI.action('lb-online'); return; }
+      this.splash(() => {
+        const keep = { mode: c.mode, ais: c.ais, difficulty: c.difficulty, lives: c.lives, gmode: c.gmode, arena: c.arena, humans: c.humans, fill: c.fill };
+        if (pr.mode === 'train') Object.assign(c, { mode: 'single', ais: 1, difficulty: 'noob', lives: 5, gmode: 'ffa', arena: pr.arena });
+        else Object.assign(c, { mode: pr.local > 1 ? 'multi' : 'single', humans: Math.max(2, pr.local), fill: true, gmode: pr.mode === '3v1' ? '3v1' : 'ffa', arena: pr.arena });
+        UI.action('start');
+        if (pr.mode === 'train') Object.assign(c, keep, { arena: keep.arena });
+      });
+    },
+    splash(fn) {
+      const sp = document.getElementById('lb-splash'), col = GRAF[Math.floor(Math.random() * 4)];
+      sp.style.setProperty('--sc', col); sp.className = 'in'; S3.Audio.noise && S3.Audio.noise(0.4, 0.1, 5000);
+      setTimeout(() => { try { fn(); } finally { sp.className = 'out'; setTimeout(() => (sp.className = ''), 500); } }, 380);
+    },
+  };
+  S3.Lobby = L; L.Scene = Scene;
+
+  window.addEventListener('load', () => {
+    const UI = S3.UI, G = S3.Game.prototype; if (!UI || !UI.screens || !UI.screens.main) return;
+    L.mount(UI);
+    const visible = () => UI.visible();
+    const inLobby = (g) => g && g.demo && L.active;
+    // Bildschirme
+    const show = UI.show;
+    UI.show = function (id) {
+      show.call(this, id);
+      const v = visible();
+      const was = L.active;
+      L.active = v !== 'intro' && v !== null && v !== undefined && S3.game && S3.game.demo;
+      document.body.classList.toggle('in-lobby', !!L.active);
+      if (v === 'main') {
+        L.render(); Scene.build();
+        const me = Scene.figs.find((f) => f.me);
+        if (me) { // neuer Skin: Farbspritzer
+          const key = S3.Rewards.p.eq.skin || 'std';
+          if (me.skinKey !== undefined && L.lastSkin !== undefined && L.lastSkin !== key) Scene.burst(me, me.skin ? S3.Rewards.paint(me.skin, 0, 0)[0] : me.col, 70, 4);
+          L.lastSkin = key; Scene.loadout(me);
+        }
+        if (!was) { L.el.classList.remove('enter'); void L.el.offsetWidth; L.el.classList.add('enter'); clearTimeout(L.enterT); L.enterT = setTimeout(() => L.el.classList.remove('enter'), 700); const f = Scene.figs.find((x) => x.me); if (f && f.landed && !L.firstDone) { f.landed = false; f.p[1] = 3.2; f.v[1] = 0; } L.firstDone = true; }
+      }
+    };
+    // Aktionen der Lobby
+    const action = UI.action;
+    UI.action = function (a, el) {
+      const pr = L.prefs(), Net = S3.Net;
+      switch (a) {
+        case 'lb-go': L.play(); return;
+        case 'lb-pick': if (Net && Net.role === 'guest') return; L.pick = true; L.renderPick(); document.getElementById('lb-pick').classList.add('on'); return;
+        case 'lb-done': document.getElementById('lb-pick').classList.remove('on'); L.render(); return;
+        case 'lb-mode': pr.mode = el.dataset.v; L.savePrefs(pr); L.renderPick(); L.render(); return;
+        case 'lb-arena': pr.arena = el.dataset.v === 'random' ? 'random' : +el.dataset.v; L.savePrefs(pr); L.renderPick(); L.render(); return;
+        case 'lb-more': L.opts = !L.opts; L.renderPick(); return;
+        case 'lb-opt': {
+          const k = el.dataset.k; let v = el.dataset.v; if (!isNaN(+v)) v = +v;
+          if (k === 'local') { pr.local = v; L.savePrefs(pr); } else { UI.cfg[k] = v; try { localStorage.setItem('sb3d_cfg', JSON.stringify(UI.cfg)); } catch (e) { /* ignore */ } if (k === 'touchMode' && UI.applyTouchMode) UI.applyTouchMode(); }
+          L.renderPick(); return;
+        }
+        case 'lb-gear': L.renderGear(); document.getElementById('lb-gearm').classList.add('on'); return;
+        case 'lb-gear-x': document.getElementById('lb-gearm').classList.remove('on'); return;
+        case 'lb-shop': pr.seenShop = S3.Rewards.p.offers.date; L.savePrefs(pr); return action.call(this, 'rw-shop', el);
+        case 'lb-locker': return action.call(this, 'rw-locker', el);
+        case 'lb-quests': return action.call(this, 'rw-quests', el);
+        case 'lb-online': if (Net && Net.role) return; return action.call(this, 'net-open', el);
+        case 'lb-copy': case 'lb-share': {
+          const code = Net && Net.code; if (!code) return;
+          const txt = `Spiel mit mir Stickfury! Öffne ${location.href.split('?')[0].split('#')[0]} , tippe auf "Online" und gib den Code ${code} ein.`;
+          if (a === 'lb-share' && navigator.share) { navigator.share({ title: 'Stickfury', text: txt }).catch(() => {}); return; }
+          try { navigator.clipboard.writeText(a === 'lb-copy' ? code : txt); UI.flashMsg(a === 'lb-copy' ? 'Code kopiert' : 'Einladung kopiert', 1.4); } catch (e) { /* ignore */ }
+          return;
+        }
+        case 'lb-leave': Net.leave(); Net.meReady = false; Net.sentLook = false; Net.roster = null; UI.show('main'); return;
+        default: break;
+      }
+      // Online-Raum: nach Erstellen/Beitreten zurück in die Lobby
+      if (a === 'net-create' || a === 'net-join') { const r = action.call(this, a, el); setTimeout(() => { if (S3.Net.role) { S3.Net.meReady = false; S3.Net.sentLook = false; UI.show('main'); } }, 0); return r; }
+      if (a === 'music' && document.getElementById('lb-gearm').classList.contains('on')) { const r = action.call(this, a, el); L.renderGear(); return r; }
+      if (a === 'controls' || a === 'acc-logout' || a === 'fullscreen') document.getElementById('lb-gearm').classList.remove('on');
+      return action.call(this, a, el);
+    };
+    // Online: Bereit-Status und Aussehen der Gäste, Raum-Liste beim Gast
+    const Net = S3.Net;
+    if (Net) {
+      const og = Net.onGuestMsg; Net.onGuestMsg = function (gst, m) { if (m.t === 'ready') { gst.isReady = !!m.v; if (m.skin !== undefined) gst.skin = m.skin; if (L.active) L.render(); return; } return og.call(this, gst, m); };
+      const oh = Net.onHostMsg; Net.onHostMsg = function (m) { if (m.t === 'roster') { Net.roster = m.players; if (L.active) { Scene.build(); L.render(); } return; } return oh.call(this, m); };
+      const ol = Net.leave; Net.leave = function () { this.roster = null; this.meReady = false; this.sentLook = false; return ol.call(this); };
+      // der separate Raum-Bildschirm wird durch die Lobby ersetzt
+      const sh = UI.show; UI.show = function (id) { if (id === 'lobby' && S3.Net.role) id = 'main'; return sh.call(this, id); };
+    }
+    // Spiel-Schleife: in der Lobby nur die Lobby-Szene, Demo-Spiel pausiert
+    const upd = G.update;
+    G.update = function (real) {
+      if (inLobby(this)) { Scene.update(real); S3.Input.endFrame(); return; }
+      return upd.call(this, real);
+    };
+    const rend = G.render;
+    G.render = function () {
+      if (inLobby(this)) { Scene.render(this.R); if (visible() === 'main') L.tags(); else L.el.querySelector('.lb-tags').innerHTML = ''; if (S3.UI) S3.UI.frame(this); return; }
+      this.R.transparent = false;
+      return rend.call(this);
+    };
+    const sd = G.startDemo; G.startDemo = function () { const r = sd.call(this); L.active = false; return r; };
+    const sm = G.startMatch; G.startMatch = function (cfg) { L.active = false; document.body.classList.remove('in-lobby'); return sm.call(this, cfg); };
+    window.addEventListener('resize', () => { if (L.active) L.tags(); });
   });
 })();
 </script>
