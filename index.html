@@ -7384,8 +7384,8 @@ body.in-lobby #lb-bg{display:block}
   window.addEventListener('load', () => {
     const G = S3.Game.prototype, F = S3.Fighter.prototype, UI = S3.UI; if (!UI || !UI.root) return;
     // Spielablauf anpassen
-    const sm = G.startMatch; G.startMatch = function (cfg) { if (!SB.starting) this.sandbox = false; return sm.apply(this, arguments); };
-    const sd = G.startDemo; G.startDemo = function () { this.sandbox = false; return sd.apply(this, arguments); };
+    const sm = G.startMatch; G.startMatch = function (cfg) { if (!SB.starting) { this.sandbox = false; this.demoNoDrops = false; } return sm.apply(this, arguments); };   // normale Matches: Drops wieder an
+    const sd = G.startDemo; G.startDemo = function () { this.sandbox = false; this.demoNoDrops = false; return sd.apply(this, arguments); };
     const cre = G.checkRoundEnd; G.checkRoundEnd = function () { if (this.sandbox) return; return cre.apply(this, arguments); };
     const tk = G.tick; G.tick = function (dt) {
       const r = tk.apply(this, arguments);
