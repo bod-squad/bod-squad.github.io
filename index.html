@@ -1490,6 +1490,7 @@ body.in-lobby #lb-bg{display:block}
         case 'assault': N(0.07, 0.34, 2200); T(270, 90, 0.06, 'square', 0.12); break;
         case 'lmp': N(0.04, 0.24, 2600); T(180 + (k || 0) * 420, 120 + (k || 0) * 300, 0.04, 'sawtooth', 0.07); break;
         case 'sniper': { const p = k || 0.3; T(900 - 500 * p, 50, 0.3 + 0.3 * p, 'sawtooth', 0.12 + 0.12 * p); T(70, 22, 0.4 + 0.4 * p, 'sine', 0.4 + 0.3 * p); N(0.25 + 0.35 * p, 0.4 + 0.4 * p, 1200); T(1800, 300, 0.2, 'square', 0.05 * p); break; }
+        case 'overheat': N(0.6, 0.35, 5000); T(900, 200, 0.5, 'sawtooth', 0.1); break;
         case 'charge': { const p = k || 0; T(220 + 900 * p, 260 + 1000 * p, 0.12, 'sawtooth', 0.04 + 0.05 * p); if (p >= 1) T(1600, 1600, 0.05, 'square', 0.04); break; }
         case 'snipehit': { const p = k || 0; N(0.3 + 0.4 * p, 0.5 + 0.4 * p, 700); T(120, 30, 0.4 + 0.4 * p, 'sine', 0.5 + 0.3 * p); if (p > 0.85) T(60, 20, 0.8, 'sawtooth', 0.25); break; }
         case 'doubleshotgun': N(0.45, 0.95, 850); T(90, 26, 0.45, 'sine', 0.75); T(60, 24, 0.55, 'triangle', 0.4); break;
@@ -1615,7 +1616,7 @@ body.in-lobby #lb-bg{display:block}
   W.drawModel = function (R, def, o, Z, up, s, extra) {
     Z = M.norm(Z); let Y = M.sub(up, M.mul(Z, M.dot(up, Z)));
     if (M.len(Y) < 1e-3) Y = Math.abs(Z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    Y = M.norm(Y); const X = M.cross(Y, Z), F = frameMat(o, X, Y, Z, s || 1);
+    Y = M.norm(Y); const X = M.cross(Y, Z), F = frameMat(o, X, Y, Z, (s || 1) * (def.scale || 1));   // def.scale: größere Modelle (z. B. Mini-Gun)
     const pulse = extra && extra.pulse !== undefined ? extra.pulse : 1;
     for (const pt of def.model) {
       if (!pt._m) pt._m = partMatrix(pt);
@@ -1681,8 +1682,8 @@ body.in-lobby #lb-bg{display:block}
       model: [part('cyl', 0.12, 0.82, 0.06, 0.06, '#4a4d55'), part('box', 0.28, 0.5, 0.08, 0.07, '#7a4a28', { y: -0.06 }), part('box', -0.1, 0.16, 0.07, 0.11, '#34363c'), part('box', -0.5, -0.08, 0.06, 0.13, WOOD, { y: -0.04 })] },
     { id: 'assault', name: 'Sturmgewehr', rar: 1, hold: 'rifle', mag: 24, reserve: 72, rate: 0.13, auto: true, dmg: 6, speed: 50, range: 26, spread: 0.045, reload: 1.5, recoil: 0.45, kb: 1.8, proj: 'bullet', snd: 'shot', mz: 0.78,
       model: [part('box', -0.12, 0.45, 0.075, 0.12, '#3d4a35'), part('box', 0.1, 0.22, 0.05, 0.22, '#2a2f26', { y: -0.15, tilt: 0.25 }), part('cyl', 0.45, 0.78, 0.045, 0.045, '#222'), part('box', -0.48, -0.1, 0.06, 0.12, '#2a2f26', { y: -0.03 }), part('box', 0.0, 0.3, 0.03, 0.04, '#222', { y: 0.08 })] },
-    { id: 'lmp', name: 'Leichte Maschinenpistole', rar: 1, hold: 'pistol2', mag: 40, reserve: 80, rate: 0.065, auto: true, dmg: 3.2, speed: 42, range: 15, spread: 0.12, reload: 1.6, recoil: 0.25, kb: 0.9, proj: 'bullet', snd: 'shotsmall', mz: 0.48,
-      model: [part('box', -0.1, 0.34, 0.075, 0.12, '#5a5f68'), part('cyl', 0.06, 0.16, 0.16, 0.16, '#2f3238', { y: -0.13 }), part('cyl', 0.34, 0.48, 0.045, 0.045, '#1d1e22'), part('box', -0.06, 0.02, 0.05, 0.14, '#25272b', { y: -0.1 })] },
+    { id: 'lmp', name: 'Leichte Maschinenpistole', rar: 1, hold: 'heavy', mag: 40, reserve: 80, rate: 0.065, auto: true, dmg: 3.2, speed: 42, range: 15, spread: 0.12, reload: 1.6, recoil: 0.25, kb: 0.9, proj: 'bullet', snd: 'shotsmall', mz: 1.28,
+      model: [part('box', -0.42, 0.24, 0.24, 0.28, '#2b2e35'), part('box', -0.4, 0.2, 0.25, 0.04, '#e53935', { y: 0.15, emis: [0.4, 0.05, 0.05] }), part('cyl', -0.25, 0.1, 0.36, 0.36, '#3a3d44', { y: -0.24 }), part('box', -0.22, 0.05, 0.07, 0.26, '#c9a227', { x: 0.2, y: -0.12, tilt: 0.4 }), part('box', -0.18, 0.08, 0.05, 0.18, '#202226', { y: 0.24 }), part('cyl', 0.2, 0.3, 0.3, 0.3, '#555a63'), part('cyl', 0.22, 1.24, 0.05, 0.05, '#1b1d22', { x: 0.085, y: 0.000 }), part('cyl', 0.22, 1.24, 0.05, 0.05, '#1b1d22', { x: 0.042, y: 0.074 }), part('cyl', 0.22, 1.24, 0.05, 0.05, '#1b1d22', { x: -0.043, y: 0.074 }), part('cyl', 0.22, 1.24, 0.05, 0.05, '#1b1d22', { x: -0.085, y: -0.000 }), part('cyl', 0.22, 1.24, 0.05, 0.05, '#1b1d22', { x: -0.042, y: -0.074 }), part('cyl', 0.22, 1.24, 0.05, 0.05, '#1b1d22', { x: 0.043, y: -0.074 }), part('cyl', 0.62, 0.68, 0.28, 0.28, '#555a63'), part('cyl', 1.0, 1.06, 0.28, 0.28, '#555a63'), part('cyl', 1.18, 1.26, 0.27, 0.27, '#ff5a1a', { emis: [0.7, 0.18, 0.02] })] },
     { id: 'sniper', name: 'Scharfschützengewehr', rar: 2, hold: 'rifle', mag: 4, reserve: 12, rate: 1.25, dmg: 34, speed: 95, range: 60, spread: 0.0, reload: 2.0, recoil: 1.6, kb: 9, up: 3, proj: 'bullet', snd: 'sniper', mz: 1.12, tracer: true,
       model: [part('cyl', 0.2, 1.12, 0.04, 0.04, '#2a2b30'), part('box', -0.12, 0.32, 0.07, 0.11, '#3b4a3f'), part('cyl', -0.02, 0.32, 0.06, 0.06, '#15161a', { y: 0.1 }), part('cyl', 0.3, 0.33, 0.08, 0.08, '#ff3b3b', { y: 0.1, emis: [0.9, 0.1, 0.1] }), part('box', -0.55, -0.1, 0.06, 0.14, '#3b4a3f', { y: -0.03 })] },
     { id: 'doubleshotgun', name: 'Doppelläufige Schrotflinte', rar: 2, hold: 'rifle', mag: 2, reserve: 14, rate: 0.32, dmg: 6, pellets: 9, speed: 40, range: 10, spread: 0.25, reload: 1.55, recoil: 3.2, kb: 3.0, proj: 'pellet', snd: 'shotgun', mz: 0.78,
@@ -1720,8 +1721,8 @@ body.in-lobby #lb-bg{display:block}
     doubleshotgun: { shake: 0.45, kick: 2.8, stop: 0.06, flash: 2.8, shell: 2, airKick: 1.5 },
     precision: { shake: 0.14, kick: 1.2, stop: 0.04, flash: 1.4, shell: 1.2 },              // Abpraller
     laser: { shake: 0.02, kick: 0.3, stop: 0, flash: 0.9 },                                 // Strahl, heizt auf
-    plasma: { shake: 0.22, kick: 1.6, stop: 0.05, flash: 2 },                               // hüpfender Plasmaball
-    grenadel: { shake: 0.18, kick: 1.4, stop: 0.05, flash: 1.6 },                           // Splittergranate
+    plasma: { shake: 0.3, kick: 1.8, stop: 0.05, flash: 2.6 },                               // hüpfender Plasmaball
+    grenadel: { shake: 0.38, kick: 1.6, stop: 0.07, flash: 2.4, airKick: 0.6 },                           // Splittergranate
     thunderblaster: { shake: 0.16, kick: 1.2, stop: 0.06, flash: 1.8 },                     // Kettenblitz
     meteorcannon: { shake: 0.5, kick: 2.4, stop: 0.07, flash: 3 },                          // Meteorschauer
     voidlauncher: { shake: 0.28, kick: 1.5, stop: 0.05, flash: 2 },                         // Schwarzes Loch
@@ -1732,20 +1733,20 @@ body.in-lobby #lb-bg{display:block}
     smg: { runGun: true, sig: 'Run & Gun' },
     shotgun: { sig: 'Schrot-Sprung' },
     assault: { rate: 0.32, dmg: 6.5, spread: 0.035, burst: 3, sig: 'Dreier-Feuerstoß' },
-    lmp: { name: 'Mini-Gun', rate: 0.17, dmg: 3.8, mag: 60, reserve: 120, spread: 0.1, spin: true, sig: 'Dreht hoch' },
-    sniper: { name: 'Plasma-Sniper', charge: true, chargeT: 1.1, mag: 4, reserve: 12, rate: 0.45, dmg: 10, kb: 9, speed: 75, pierce: true, laserSight: true, sig: 'Halten = aufladen, loslassen = Plasma' },
+    lmp: { name: 'Mini-Gun', rate: 0.17, dmg: 3.8, mag: 60, reserve: 120, spread: 0.1, spin: true, heavy: true, scale: 1.55, mz: 1.98, sig: 'Dreht hoch' },
+    sniper: { name: 'Plasma-Sniper', precise: true, spread: 0, charge: true, chargeT: 1.1, mag: 4, reserve: 12, rate: 0.45, dmg: 10, kb: 9, speed: 75, pierce: true, laserSight: true, sig: 'Halten = aufladen, loslassen = Plasma' },
     doubleshotgun: { pellets: 8, dmg: 5, sig: 'Rückstoß-Rakete' },   // auf 3 m: 2 Schuss ≈ 80 statt 112
-    precision: { ricochet: 1, sig: 'Abpraller' },
+    precision: { ricochet: 1, spread: 0, precise: true, laserSight: true, sig: 'Abpraller · Ziellaser' },
     laser: { rate: 0.08, dmg: 3.7, speed: 160, beam: true, heat: true, sig: 'Strahl heizt auf' },
-    plasma: { rate: 0.9, speed: 16, bounce: 2, range: 34, sig: 'Hüpfender Plasmaball' },
-    grenadel: { dmg: 18, blast: 2.4, cluster: 3, sig: 'Splittergranate' },
+    plasma: { rate: 0.5, dmg: 11, kb: 8.5, pellets: 3, spread: 0.17, speed: 17, bounce: 2, range: 34, blast: 1.8, mag: 24, reserve: 48, overheat: 0.27, hitR: 0.55, sig: '3 Plasmabälle · überhitzt' },
+    grenadel: { dmg: 22, kb: 19, blast: 3.1, recoil: 2.6, cluster: 3, sig: 'Splittergranate, schleudert weit' },
     thunderblaster: { chainN: 3, sig: 'Kettenblitz' },
     meteorcannon: { dmg: 24, blast: 3.0, rain: 3, sig: 'Meteorschauer' },
     voidlauncher: { vortex: 1.6, dmg: 26, kb: 22, blast: 4.2, sig: 'Schwarzes Loch: Sog, dann Mega-Explosion' },
   };
   GUNS.forEach((d) => { Object.assign(d, TUNE[d.id] || {}); d.feel = FEEL[d.id] || {}; d.snd = 'g_' + d.id; });
   // Mini-Geschosse für Splittergranate und Meteorschauer
-  const MINI_GREN = { id: 'minigren', name: 'Splitter', kind: 'gun', rar: 3, proj: 'grenade', grav: 16, speed: 8, range: 8, dmg: 5, kb: 5, blast: 1.3, feel: {}, small: true };
+  const MINI_GREN = { id: 'minigren', name: 'Splitter', kind: 'gun', rar: 3, proj: 'grenade', grav: 16, speed: 8, range: 8, dmg: 6, kb: 9, blast: 1.5, feel: {}, small: true };
   const MINI_MET = { id: 'minimet', name: 'Meteor', kind: 'gun', rar: 4, proj: 'meteor', grav: 6, speed: 22, range: 30, dmg: 9, kb: 6, blast: 1.6, feel: {}, small: true };
   W.MELEE = MELEE; W.GUNS = GUNS; W.ALL = MELEE.concat(GUNS);
   W.byId = {}; W.ALL.forEach((d) => (W.byId[d.id] = d));
@@ -2048,18 +2049,27 @@ body.in-lobby #lb-bg{display:block}
     if (f.gun && f.gun.def.charge && f.active !== 'melee') {
       const d = f.gun.def, hold = (inp.shoot || (inp.aimHeld && !inp.aimSrc)) && !f.att;
       const can = f.reloadT <= 0 && f.fireCd <= 0 && f.gun.ammo > 0 && f.stun <= 0;
-      if (f.ai && f.charge > 0 && f.charge >= (f._aiCharge || 0.8)) { f.chargePow = f.charge; f.charge = 0; tryFire(f); }   // KI: lädt bis zu einem Wert und schießt
+      if (f.ai && f.charge > 0 && f.charge >= (f._aiCharge || 0.8)) { f.chargePow = f.charge; f.charge = 0; f.chargeHold = 0; tryFire(f); }   // KI: lädt bis zu einem Wert und schießt
       else if (hold) {
         if (f.active !== 'gun') { f.active = 'gun'; f.swapT = 0.12; }
         if (can) {
           if (!f.charge) { f.charge = 0; f._aiCharge = 0.5 + Math.random() * 0.5; if (!f.aimIn) { const tg = aimAssist(f, d.range, 1.2); if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]); } }   // Ladebeginn: zum Gegner vorne drehen
           f.charge = Math.min(1, f.charge + dt / d.chargeT); f.lastShotT = g.time;   // Aufladen zählt als Schießen (kein Auto-Nachladen mittendrin)
+          f.chargeHold = (f.chargeHold || 0) + dt;
+          if (f.chargeHold > 1.8 && g.time - (f._ovSnd || -9) > 0.12) { f._ovSnd = g.time; g.sound('beep'); }   // Warnung: gleich überladen!
+          if (f.chargeHold >= 2.5) {   // zu lange gehalten → explodiert in der Hand
+            const fr2 = W.frame(f), at = M.add(M.add(fr2.neck, toW(fr2, [0.12, -0.18, 0.2])), M.mul(fr2.f, d.mz * 0.6));
+            f.charge = 0; f.chargeHold = 0; f.gun.ammo = Math.max(0, f.gun.ammo - 1); f.fireCd = 0.9;
+            explode(g, at, 2.4, 24, 13, null, 'energy');
+            f.takeHit({ dmg: 12, kb: 10, up: 6, blast: true }, M.norm([-fr2.f[0], 0, -fr2.f[2]]), null, at);
+            if (S3.UI && !f.ai) S3.UI.toast(f, '💥 Überladen!', '#ff5252');
+          }
           if (g.time - (f._chSnd || -9) > 0.14) { f._chSnd = g.time; g.sound('g_charge|' + f.charge.toFixed(2)); }
           const fr = W.frame(f), mz = M.add(M.add(fr.neck, toW(fr, [0.12, -0.18, 0.2])), M.mul(fr.f, d.mz + 0.25));
           if (Math.random() < 0.3 + f.charge * 0.6) { const a = rand(0, 6.28), r0 = 0.5 + f.charge * 0.5; g.part([mz[0] + Math.cos(a) * r0, mz[1] + rand(-0.4, 0.4), mz[2] + Math.sin(a) * r0], [-Math.cos(a) * r0 * 5, rand(-0.5, 0.5), -Math.sin(a) * r0 * 5], [1, 0.2, 0.15], rand(0.05, 0.1) + f.charge * 0.06, 0.18, 0, 0.9); }
           f.chargeAt = mz;
         } else if (f.gun.ammo <= 0) tryFire(f);   // leer → Nachladen auslösen
-      } else if (f.charge > 0) { if (!f.aimIn) { const tg = aimAssist(f, d.range, 0.6); if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]); } f.chargePow = f.charge; f.charge = 0; tryFire(f); }   // Loslassen: auf Gegner vorne ausrichten
+      } else if (f.charge > 0) { f.chargeHold = 0; if (!f.aimIn) { const tg = aimAssist(f, d.range, 0.6); if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]); } f.chargePow = f.charge; f.charge = 0; tryFire(f); }   // Loslassen: auf Gegner vorne ausrichten
     }
     // Schießen (gedrückt halten)
     else if (inp.shoot && f.gun && !f.att) {
@@ -2072,8 +2082,10 @@ body.in-lobby #lb-bg{display:block}
     if (S3.X) S3.X.tickFighter(f, dt);
     f.fireCd = Math.max(0, f.fireCd - dt); f.swapT = Math.max(0, f.swapT - dt); f.grabT = Math.max(0, f.grabT - dt);
     f.recoilT = Math.max(0, f.recoilT - dt); f.aimT = Math.max(0, f.aimT - dt); f.muzzleT = Math.max(0, f.muzzleT - dt);
-    if (f.charge > 0 && (!f.gun || !f.gun.def.charge || f.active !== 'gun' || f.stun > 0 || !f.alive || f.reloadT > 0)) f.charge = 0;
+    if (f.charge > 0 && (!f.gun || !f.gun.def.charge || f.active !== 'gun' || f.stun > 0 || !f.alive || f.reloadT > 0)) { f.charge = 0; f.chargeHold = 0; }
     if (f.kickT > 0) { const k = Math.min(1, f.kickT / 0.12); f.v[0] = f.v[0] * 0.4 + f.kickV[0] * k; f.v[2] = f.v[2] * 0.4 + f.kickV[1] * k; f.kickT -= dt; }
+    if (f.heatV > 0 && f.g.time - (f.lastShotT || 0) > 0.45) f.heatV = Math.max(0, f.heatV - dt * 0.35);   // Plasma kühlt langsam ab
+    if (f.overT > 0) { f.overT -= dt; if (Math.random() < 0.5 && f.muzzleAt) f.g.part([f.p[0] + rand(-0.3, 0.3), f.p[1] + 1.3, f.p[2] + rand(-0.3, 0.3)], [rand(-0.4, 0.4), rand(1.5, 3), rand(-0.4, 0.4)], [0.85, 0.85, 0.9], rand(0.15, 0.28), 0.6, -2, 0.94); }   // Dampf
     if (f.spin > 0 && f.g.time - (f.lastShotT || 0) > 0.2) f.spin = Math.max(0, f.spin - dt * 1.4);                  // Mini-Gun läuft aus
     if (f.burstLeft > 0) { if (!f.gun || !f.gun.def.burst || !f.alive || f.stun > 0) f.burstLeft = 0; else if (f.fireCd <= 0) tryFire(f, true); }   // Feuerstoß zu Ende schießen
     // automatisch nachladen, sobald das Magazin leer ist (ohne die Waffe in die Hand zu zwingen)
@@ -2230,6 +2242,7 @@ body.in-lobby #lb-bg{display:block}
     const gun = f.gun, d = gun.def, g = f.g, F = d.feel || {};
     if (f.reloadT > 0 || f.fireCd > 0) return;
     if (cont && gun.ammo <= 0) { f.burstLeft = 0; return; }
+    if (d.overheat && f.overT > 0) { if (g.time - (f._ohSnd || -9) > 0.4) { f._ohSnd = g.time; g.sound('empty'); } return; }   // überhitzt: erst abkühlen
     f.spawnProt = Math.min(f.spawnProt || 0, 0.25);
     if (gun.ammo <= 0) {
       if (gun.reserve > 0) startReload(f);
@@ -2242,12 +2255,13 @@ body.in-lobby #lb-bg{display:block}
     if (d.burst) { if (!cont || !(f.burstLeft > 0)) f.burstLeft = d.burst; f.burstLeft--; rate = f.burstLeft > 0 ? 0.06 : d.rate; }   // Feuerstoß
     const last = !!(d.last && gun.ammo === 0);                                                                      // Revolver: letzte Kugel
     const pow = d.charge ? Math.max(0.12, f.chargePow || 0) : undefined; f.chargePow = 0;                             // Plasma-Sniper: Ladung 0…1
+    if (d.overheat) { f.heatV = (f.heatV || 0) + d.overheat; if (f.heatV >= 1) { f.heatV = 0; f.overT = 2.6; g.sound('g_overheat'); if (S3.UI && !f.ai) S3.UI.toast(f, '♨ Überhitzt!', '#ff8a3d'); } }
     f.fireCd = rate; f.recoilT = 0.14; f.muzzleT = 0.05 + 0.02 * (F.flash || 1); f.muzzleScale = (F.flash || 1) * (last ? 1.5 : 1); f.aimT = 0.6; f.lastShotT = g.time;
     // Zielen: S3.Aim liefert Richtung (selbst gezielt oder verzögerter Auto-Schuss) und Streuung
-    const AS = S3.Aim && S3.Aim.solve ? S3.Aim.solve(f, d) : null;
+    const AS = S3.Aim && S3.Aim.solve && !((d.charge || d.precise) && !f.aimIn) ? S3.Aim.solve(f, d) : null;   // Sniper/Präzision: ohne Auto-Schuss-Verzögerung – trifft, wohin der Laser zeigt
     let tg = null;
     if (AS) f.yaw = AS.yaw;
-    else { tg = aimAssist(f, d.range, 0.6); if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]); }
+    else { tg = aimAssist(f, d.range, d.precise || d.charge ? 0.45 : 0.6); if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]); }
     const fr2 = W.frame(f), base = M.add(fr2.neck, toW(fr2, [0.12, -0.18, 0.2]));
     const muzzle = M.add(base, M.mul(fr2.f, d.mz + 0.25));
     let aim = fr2.f.slice();
@@ -2296,7 +2310,8 @@ body.in-lobby #lb-bg{display:block}
         const q = M.add(a, M.mul(step, i / n));
         for (const o of g.fighters) {
           if (!o.alive || o === pr.owner || o.dodge > 0 || S3.isMate(o, pr.owner) || (pr.hitSet && pr.hitSet.has(o))) continue;   // Dash weicht Schüssen aus, Team schießt durch
-          if (Math.hypot(q[0] - o.p[0], q[2] - o.p[2]) < o.r + 0.12 && q[1] > o.p[1] - 0.05 && q[1] < o.p[1] + o.h + 0.1) { hit = { q, o }; break; }
+          const hr = pr.def.hitR || 0.12;   // größere Trefferfläche (z. B. Plasmabälle)
+          if (Math.hypot(q[0] - o.p[0], q[2] - o.p[2]) < o.r + hr && q[1] > o.p[1] - 0.05 - hr * 0.5 && q[1] < o.p[1] + o.h + 0.1 + hr * 0.5) { hit = { q, o }; break; }
         }
         if (!hit && S3.X && S3.X.projTest(g, q)) hit = { q, mine: true };
         if (!hit) { const bx = pointInBoxes(w, q); if (bx) hit = { q, box: bx }; }
@@ -2551,7 +2566,7 @@ body.in-lobby #lb-bg{display:block}
         R.draw('cyl', M.segment(a, pr.p, 0.16), [0.3, 1, 1], { alpha: 0.28, emis: [0.2, 1, 1], noShadow: true });
       }
       else {
-        const s = { plasma: 0.42, grenade: 0.24, elec: 0.3, meteor: 0.5, void: 0.42 }[k] || 0.3;
+        const s = { plasma: 0.55, grenade: 0.24, elec: 0.3, meteor: 0.5, void: 0.42 }[k] || 0.3;
         const c = { plasma: [0.4, 1, 0.6], grenade: [0.25, 0.3, 0.2], elec: [0.8, 0.95, 1], meteor: [1, 0.5, 0.1], void: [0.25, 0.08, 0.4] }[k];
         const e = { plasma: [0.3, 1, 0.5], grenade: [0.2, 0.08, 0], elec: [0.6, 0.9, 1.4], meteor: [1, 0.4, 0.05], void: [0.5, 0.15, 0.9] }[k];
         R.draw('sphere', M.trs(pr.p, 0, [s, s, s]), c, { emis: e, noShadow: k !== 'grenade' });
@@ -2567,15 +2582,25 @@ body.in-lobby #lb-bg{display:block}
       R.draw('sphere', M.trs(vx.p, 0, [sz * 1.6, sz * 1.6, sz * 1.6]), [0.6, 0.25, 1], { alpha: 0.22 + 0.1 * pu, emis: [0.6, 0.2, 1], noShadow: true });
       R.draw('cyl', M.trs([vx.p[0], vx.p[1] - 0.25, vx.p[2]], t * 4, [vx.r * 2 * (1 - k * 0.3), 0.03, vx.r * 2 * (1 - k * 0.3)]), [0.5, 0.2, 0.9], { alpha: 0.18, emis: [0.4, 0.15, 0.8], noShadow: true });
     }
+    // Mini-Gun: Läufe glühen beim Hochdrehen
+    for (const f of g.fighters) {
+      if (!f.alive || !f.gun || !f.gun.def.spin || f.active !== 'gun' || !(f.spin > 0.1)) continue;
+      const fr = W.frame(f), st = M.add(M.add(fr.neck, toW(fr, [0.12, -0.18, 0.2])), M.mul(fr.f, f.gun.def.mz + 0.15)), k = f.spin, sz = 0.14 + 0.12 * k;
+      R.draw('sphere', M.trs(st, 0, [sz, sz, sz]), [1, 0.4 + 0.3 * k, 0.1], { alpha: 0.35 + 0.5 * k, emis: [1.2 * k + 0.3, 0.35 * k, 0.05], noShadow: true });
+    }
     // Ziellaser des Scharfschützengewehrs: für alle sichtbar (Warnung = Gegenspiel)
     for (const f of g.fighters) {
       if (!f.alive || !f.gun || f.active !== 'gun' || !f.gun.def.laserSight || f.reloadT > 0) continue;
       const fr = W.frame(f), base = M.add(fr.neck, toW(fr, [0.12, -0.18, 0.2])), st = M.add(base, M.mul(fr.f, f.gun.def.mz + 0.25));
-      const pitch = f.aimT > 0 ? f.aimPitch || 0 : 0, dir = M.norm([fr.f[0] * Math.cos(pitch), Math.sin(pitch), fr.f[2] * Math.cos(pitch)]);
-      let L = 0.5; while (L < 28 && !pointInBoxes(g.world, M.add(st, M.mul(dir, L)))) L += 0.5;
+      let dir; const tg = !f.aimIn ? aimAssist(f, f.gun.def.range, 0.45) : null;
+      if (tg) dir = M.norm(M.sub(M.add(tg.center(), [0, 0.1, 0]), st));   // genau dorthin, wohin der Schuss geht
+      else { const pitch = f.aimT > 0 ? f.aimPitch || 0 : 0; dir = M.norm([fr.f[0] * Math.cos(pitch), Math.sin(pitch), fr.f[2] * Math.cos(pitch)]); }
+      const tgDist = tg ? M.len(M.sub(tg.center(), st)) : 28;
+      let L = 0.5; while (L < Math.min(28, tgDist) && !pointInBoxes(g.world, M.add(st, M.mul(dir, L)))) L += 0.25;
       const ready = f.fireCd <= 0, en = M.add(st, M.mul(dir, L)), ch = f.charge || 0, pu = 0.5 + 0.5 * Math.sin(t * (10 + 30 * ch));
-      R.draw('cyl', M.segment(st, en, 0.02 + 0.05 * ch), [1, 0.15, 0.15], { alpha: ready ? 0.45 + 0.45 * ch : 0.2, emis: [1 + ch, 0.1, 0.1], noShadow: true });
-      if (ready) R.draw('sphere', M.trs(en, 0, [0.12 + 0.15 * ch, 0.12 + 0.15 * ch, 0.12 + 0.15 * ch]), [1, 0.2, 0.2], { emis: [1.2, 0.1, 0.1], noShadow: true });
+      const blue = !f.gun.def.charge, lc = blue ? [0.3, 0.8, 1] : [1, 0.15, 0.15], le = blue ? [0.2, 0.7, 1.2] : [1 + ch, 0.1, 0.1], warn = (f.chargeHold || 0) > 1.8 && Math.sin(t * 40) > 0;
+      R.draw('cyl', M.segment(st, en, (blue ? 0.015 : 0.02) + 0.05 * ch), warn ? [1, 1, 1] : lc, { alpha: ready ? 0.45 + 0.45 * ch : 0.2, emis: warn ? [2, 2, 2] : le, noShadow: true });
+      if (ready) R.draw('sphere', M.trs(en, 0, [0.1 + 0.15 * ch, 0.1 + 0.15 * ch, 0.1 + 0.15 * ch]), lc, { emis: le, noShadow: true });
       if (ch > 0) { const sz = 0.08 + 0.26 * ch + 0.04 * pu; R.draw('sphere', M.trs(st, 0, [sz, sz, sz]), [1, 0.3, 0.25], { emis: [1.5 + ch, 0.2, 0.15], noShadow: true }); R.draw('sphere', M.trs(st, 0, [sz * 2.2, sz * 2.2, sz * 2.2]), [1, 0.2, 0.15], { alpha: 0.18 + 0.15 * ch, emis: [1, 0.1, 0.05], noShadow: true }); }
     }
     // Blitze
@@ -4535,7 +4560,7 @@ body.in-lobby #lb-bg{display:block}
         // nur bei menschlichen Spielern: eine kurze Zeile mit Waffe, Munition und Fähigkeit
         if (!f.human) { if (c._wp !== '') { c._wp = ''; c.querySelector('.wp').innerHTML = ''; } return; }
         const R = S3.W.RAR, m = f.melee, gn = f.gun;
-        let wp = `<span class="on">${m ? `<em style="color:${R[m.def.rar].col}">⚔️</em>` : '👊'}${gn ? ` <em style="color:${R[gn.def.rar].col}">🔫</em> ${f.reloadT > 0 ? '↻' : gn.ammo + '/' + gn.reserve}` : ''}`;
+        let wp = `<span class="on">${m ? `<em style="color:${R[m.def.rar].col}">⚔️</em>` : '👊'}${gn ? ` <em style="color:${R[gn.def.rar].col}">🔫</em> ${f.reloadT > 0 ? '↻' : gn.ammo + '/' + gn.reserve}` : ''}${gn && gn.def.overheat ? (f.overT > 0 ? ` · <em style="color:#ff8a3d">♨ ${f.overT.toFixed(1)}s</em>` : ` · 🔥${Math.round((f.heatV || 0) * 100)}%`) : ''}`;
         if (f.ab && f.ab.id !== 'none' && f.ab.id !== 'dash') { const A = S3.X.ABIL[f.ab.id]; wp += ` · ${A.icon} ${f.ab.cd > 0 ? Math.ceil(f.ab.cd) + 's' : '✔'}`; }
         else wp += ` · 💨 ${(f.dashCd || 0) > 0 ? (f.dashCd).toFixed(1) + 's' : '✔'}`;
         wp += '</span>';
