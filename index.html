@@ -340,6 +340,18 @@ body.in-lobby #lb-bg{display:block}
 @media (max-height:480px){#pausebtn{left:auto;right:.6em;top:.5em;transform:none}}
 #lobby .lb-sheet .lb-seg button{min-width:44px;min-height:44px}
 @media (orientation:landscape) and (max-height:430px){#lobby .lb-side{gap:.5em .5em}#lobby .lb-side button{width:auto;min-width:52px;font-size:.8em}}
+
+/* Touch-Steuerung (ein Layout): Angriff groß rechts unten, Sprung links daneben, Fähigkeit darüber, Werfen diagonal */
+#touch .tb.atk{right:1.1em;bottom:1.1em;width:6.2em;height:6.2em;font-size:1.45em;background:rgba(229,57,53,.35);border-color:rgba(255,200,200,.8)}
+#touch .tb.atk em{font-style:normal;font-size:max(.3em,8px);opacity:.75;margin-top:.1em}
+#touch .tb.atk.charging{box-shadow:0 0 calc(.4em + 1.6em * var(--ch,0)) rgba(255,90,60,.9);border-color:#fff;transform:scale(calc(1 + .08 * var(--ch,0)))}
+#touch .tb.jmp{right:7.9em;bottom:1.2em;width:4.9em;height:4.9em;font-size:1.35em}
+#touch .tb.abl{right:1.5em;bottom:7.9em;width:4.5em;height:4.5em;font-size:1.3em}
+#touch .tb.thr{right:7.3em;bottom:7.3em;width:3.9em;height:3.9em;font-size:1.15em;display:none;background:rgba(255,213,74,.3);border-color:#ffd54a}#touch .tb.thr.show{display:flex}
+#touch .tb.abl span{font-size:1em}
+#touch.lefty .tb.atk{right:auto!important;left:1.1em!important}#touch.lefty .tb.jmp{right:auto!important;left:7.9em!important}#touch.lefty .tb.abl{right:auto!important;left:1.5em!important}#touch.lefty .tb.thr{right:auto!important;left:7.3em!important}
+@media (min-width:900px) and (min-height:600px){.joy-base{width:11.5em;height:11.5em}}
+@media (max-height:420px){#touch .tb.atk{width:5.4em;height:5.4em}#touch .tb.jmp{right:7em}#touch .tb.abl{bottom:7em}#touch .tb.thr{right:6.5em;bottom:6.5em}}
 </style>
 </head><body>
 <canvas id="cv"></canvas><div id="ui"></div>
@@ -1153,8 +1165,12 @@ body.in-lobby #lb-bg{display:block}
         const c = o.center();
         if (Math.hypot(c[0] - hp[0], (c[1] - hp[1]) * 0.7, c[2] - hp[2]) < d.rad) {
           a.hit.add(o);
-          const dir = M.norm([o.p[0] - this.p[0] + f[0] * 0.5, 0, o.p[2] - this.p[2] + f[2] * 0.5]);
-          o.takeHit(d, dir, this, [(hp[0] + c[0]) / 2, (hp[1] + c[1]) / 2, (hp[2] + c[2]) / 2]);
+          const dir = M.norm([o.p[0] - this.p[0] + f[0] * 0.5, 0, o.p[2] - this.p[2] + f[2] * 0.5]), at = [(hp[0] + c[0]) / 2, (hp[1] + c[1]) / 2, (hp[2] + c[2]) / 2];
+          if (a.pow !== undefined) {   // aufgeladener Power-Schlag
+            const p = a.pow; o.takeHit(Object.assign({}, d, { dmg: 7 + 15 * p, kb: 5 + 12 * p, up: 3.5 + 5 * p, heavy: p > 0.5 }), dir, this, at);
+            this.g.hitstop = Math.max(this.g.hitstop, 0.04 + 0.05 * p); this.g.shake(0.15 + 0.3 * p); this.g.hitFx(at, 20, null);
+            if (p > 0.85) this.g.waves.push({ p: at.slice(), col: this.col, r: 0, max: 2.2, life: 0.3, t: 0 });
+          } else o.takeHit(d, dir, this, at);
         }
       }
     }
@@ -1348,7 +1364,7 @@ body.in-lobby #lb-bg{display:block}
   // Einzelspieler: Spieler 1 darf zusätzlich Pfeile, J/K und Enter benutzen
   const SOLO_EXTRA = { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], jump: [], punch: ['KeyJ', 'Mouse2'], kick: ['KeyK'], shoot: ['KeyL', 'Mouse0', 'Enter'], sw: ['KeyI', 'Mouse1'], reload: ['KeyO'], ability: ['KeyU'], dash: ['KeyN'] };
   const I = {
-    down: {}, prev: {}, touch: { mx: 0, mz: 0, jump: false, punch: false, kick: false, shoot: false, sw: false, reload: false, ability: false, attack: false, dash: false }, touchPrev: {}, solo: true,
+    down: {}, prev: {}, touch: { mx: 0, mz: 0, jump: false, punch: false, kick: false, shoot: false, sw: false, reload: false, ability: false, attack: false, dash: false, throw: false }, touchPrev: {}, solo: true,
     init() {
       window.addEventListener('keydown', (e) => {
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && S3.game && S3.game.state !== 'menu') e.preventDefault();
@@ -1374,6 +1390,7 @@ body.in-lobby #lb-bg{display:block}
         o.mz += (this.any(s.down) ? 1 : 0) - (this.any(s.up) ? 1 : 0);
         o.jump = o.jump || this.edge(s.jump); o.punch = o.punch || this.edge(s.punch); o.kick = o.kick || this.edge(s.kick);
         o.shoot = o.shoot || this.any(s.shoot); o.sw = o.sw || this.edge(s.sw); o.reload = o.reload || this.edge(s.reload); o.ability = o.ability || this.edge(s.ability); o.dash = o.dash || this.edge(s.dash);
+        o.attackHeld = o.attackHeld || this.any(s.punch) || this.any(s.kick) || this.any(s.shoot);   // eine Angriffstaste: Schlag-, Tritt- und Schuss-Tasten tun dasselbe
       }
       // Gamepad k
       const pads = S3.pads();
@@ -1387,13 +1404,14 @@ body.in-lobby #lb-bg{display:block}
         const e = (i) => { const now = b(i), was = st[i]; st[i] = now; return now && !was; };
         o.jump = e(0) || o.jump; o.punch = e(2) || o.punch; o.kick = e(1) || o.kick; o.sw = e(3) || o.sw; o.reload = e(4) || o.reload; o.ability = e(6) || o.ability; const d10 = e(10), d11 = e(11); o.dash = d10 || d11 || o.dash;   // Dash: Stick drücken (L3/R3)
         o.shoot = o.shoot || b(5) || b(7) || (gp.buttons[7] && gp.buttons[7].value > 0.4);
+        o.attackHeld = o.attackHeld || b(2) || b(1) || o.shoot;
       }
       // Touch (nur Spieler 1)
       if (k === 0) {
         const t = this.touch, tp = this.touchPrev;
         o.mx += t.mx; o.mz += t.mz;
         o.jump = o.jump || (t.jump && !tp.jump); o.punch = o.punch || (t.punch && !tp.punch); o.kick = o.kick || (t.kick && !tp.kick);
-        o.shoot = o.shoot || t.shoot; o.sw = o.sw || (t.sw && !tp.sw); o.reload = o.reload || (t.reload && !tp.reload); o.ability = o.ability || (t.ability && !tp.ability); o.dash = o.dash || (t.dash && !tp.dash); o.attack = o.attack || t.attack;
+        o.shoot = o.shoot || t.shoot; o.sw = o.sw || (t.sw && !tp.sw); o.reload = o.reload || (t.reload && !tp.reload); o.ability = o.ability || (t.ability && !tp.ability); o.dash = o.dash || (t.dash && !tp.dash); o.throw = o.throw || (t.throw && !tp.throw); o.attack = o.attack || t.attack;
       }
       return o;
     },
@@ -1850,6 +1868,75 @@ body.in-lobby #lb-bg{display:block}
   }
 
   // ------------------------------------------------------------ Steuerung pro Figur (Mensch und KI)
+  // ------------------------------------------------------------ Einheitliche Steuerung (Menschen)
+  // Ein Angriff für alles: Gegner nah → Nahkampf (Waffe oder Faust), weiter weg → schießen. Gedrückt halten → Power-Schlag aufladen.
+  // Werfen-Taste: Kiste öffnen / Waffe tauschen, wenn möglich – sonst aktuelle Waffe auf den nächsten Gegner werfen.
+  const THROWN = { id: 'thrown', name: 'Geworfene Waffe', kind: 'gun', rar: 0, proj: 'thrown', grav: 14, speed: 24, range: 40, dmg: 10, kb: 9, feel: {} };
+  function unified(f, inp, dt) {
+    const g = f.g, held = !!(inp.attackHeld || inp.attack || inp.shoot || inp.aimFire), edge = held && !f._atkPrev; f._atkPrev = held;
+    const o = Object.assign({}, inp, { punch: false, kick: false, shoot: false, attack: false, sw: false });
+    if (inp.throw || inp.sw) {
+      const it = nearItem(g, f);
+      if (S3.X && S3.X.nearCrate(g, f)) o.sw = true;
+      else if (it && it.def.kind !== 'ammo' && f[it.def.kind]) o.sw = true;
+      else if (f.gun || f.melee) throwWeapon(f);
+    }
+    const gunOk = f.gun && (f.gun.ammo > 0 || f.gun.reserve > 0);
+    if (edge) {
+      let bd = 1e9; for (const e of enemies(g, f)) { const d = Math.hypot(e.p[0] - f.p[0], e.p[2] - f.p[2]); if (Math.abs(e.p[1] - f.p[1]) < 2.5 && d < bd) bd = d; }
+      const meleeR = f.melee ? f.melee.def.L + 1.3 : 1.9, aimed = inp.aimHeld && (inp.aimSrc === 'mouse' || !inp.aimSrc);
+      f.atkMode = gunOk && (aimed || bd > meleeR) ? 'gun' : 'melee';
+      f.atkT = 0;
+    }
+    if (held) f.atkT = (f.atkT || 0) + dt;
+    if (f.atkMode === 'gun' && f.gun) { o.shoot = held; if (held && f.active !== 'gun') { f.active = 'gun'; f.swapT = 0.1; } }
+    else if (f.atkMode === 'melee') {
+      if (held && f.melee && f.active !== 'melee') { f.active = 'melee'; f.swapT = 0.1; }
+      const free = !f.att && f.cd <= 0 && f.stun <= 0;
+      if (edge) { if (free) o.punch = true; else f._atkBuf = 0.15; }
+      else if (f._atkBuf > 0) { f._atkBuf -= dt; if (free) { o.punch = true; f._atkBuf = 0; } }
+      // weiter halten → Power-Schlag aufladen (langsam laufen), loslassen → zuschlagen
+      if (held && f.atkT > 0.28 && !f.att && f.stun <= 0) {
+        f.mcharge = Math.min(1, (f.mcharge || 0) + dt / 0.8);
+        if (g.time - (f._mcSnd || -9) > 0.16) { f._mcSnd = g.time; g.sound('g_charge|' + (f.mcharge * 0.7).toFixed(2)); }
+        const fr = W.frame(f), hd = M.add(fr.neck, toW(fr, [0.15, -0.25, 0.35]));
+        if (Math.random() < 0.4 + f.mcharge * 0.5) { const a = rand(0, 6.28), r0 = 0.35 + f.mcharge * 0.45; g.part([hd[0] + Math.cos(a) * r0, hd[1] + rand(-0.3, 0.3), hd[2] + Math.sin(a) * r0], [-Math.cos(a) * r0 * 4, rand(-0.3, 0.6), -Math.sin(a) * r0 * 4], f.col.map((c) => Math.min(1, c + 0.35)), 0.05 + f.mcharge * 0.07, 0.2, 0, 0.9); }
+      } else if (!held && f.mcharge > 0) { powerAttack(f, f.mcharge); f.mcharge = 0; }
+      if (f.stun > 0) f.mcharge = 0;
+    }
+    return o;
+  }
+  function powerAttack(f, c) {
+    const g = f.g; f.att = null; f.cd = 0;
+    if (f.melee) { startMelee(f); f.att.pow = c; }
+    else { f.startAttack('punch'); f.att.pow = c; }
+    const fw = f.fwd(), lunge = 3 + 8 * c; f.v[0] += fw[0] * lunge; f.v[2] += fw[2] * lunge;   // Ausfallschritt nach vorne
+    for (let i = 0; i < 8 + 16 * c; i++) g.part(f.center(), [fw[0] * rand(2, 6) + rand(-1, 1), rand(0, 2), fw[2] * rand(2, 6) + rand(-1, 1)], f.col.map((v) => Math.min(1, v + 0.3)), rand(0.08, 0.16), 0.3, 0, 0.9);
+    g.sound(c > 0.6 ? 'heavyswing' : 'swing2'); g.shake(0.06 + 0.12 * c);
+  }
+  W.powerAttack = powerAttack;
+  function throwWeapon(f) {
+    const g = f.g, slot = f.active === 'gun' && f.gun ? 'gun' : f.active === 'melee' && f.melee ? 'melee' : f.gun ? 'gun' : 'melee', s = f[slot]; if (!s) return;
+    const tg = aimAssist(f, 16, 1.4), fr0 = W.frame(f);
+    if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]);
+    const fr = W.frame(f), from = M.add(fr.neck, toW(fr, [0.2, -0.05, 0.45]));
+    const dist = tg ? Math.hypot(tg.p[0] - f.p[0], tg.p[2] - f.p[2]) : 9, sp = 24, flat = tg ? M.norm([tg.p[0] - from[0], 0, tg.p[2] - from[2]]) : fr.f;
+    const up = M.clamp(THROWN.grav * dist / (2 * sp * sp) + (tg ? (tg.p[1] + 0.9 - from[1]) / Math.max(1, dist) : 0.05), -0.3, 0.6);
+    const v = M.mul(M.norm([flat[0], up, flat[2]]), sp);
+    const heavy = s.def.heavy || s.def.hold === 'heavy';
+    g.projs.push({ p: from, o: from.slice(), v, owner: f, def: THROWN, w: s.def, ammo: s.ammo, reserve: s.reserve, life: 2.2, dmg: 9 + s.def.rar * 2 + (heavy ? 5 : 0), kind: 'thrown', age: 0, spin: 0 });
+    f[slot] = null; f.active = f.gun ? 'gun' : f.melee ? 'melee' : 'none'; f.charge = 0; f.mcharge = 0; f.burstLeft = 0; if (slot === 'gun') f.reloadT = 0;
+    f.att = null; f.swapT = 0.15; f.throwT = 0.25;
+    f.v[0] -= fr0.f[0] * 0.5; f.v[2] -= fr0.f[2] * 0.5;
+    g.sound('heavyswing'); if (S3.UI && !f.ai) S3.UI.toast(f, '🤾 ' + s.def.name + ' geworfen!', '#ffd54a');
+  }
+  W.throwWeapon = throwWeapon;
+  function dropThrown(g, pr, q) {
+    const back = M.norm(pr.v), at = [q[0] - back[0] * 0.4, q[1] + 0.3, q[2] - back[2] * 0.4];
+    const it = { def: pr.w, p: at, v: [rand(-1.5, 1.5), 3.5, rand(-1.5, 1.5)], state: 'loose', spin: 0, spinRate: 6, tumble: rand(0, 6), yaw: rand(0, 6), age: 0, life: 15, owner: pr.owner, bounced: true };
+    if (pr.w.kind === 'gun') { it.ammo = pr.ammo; it.reserve = pr.reserve; }
+    g.items.push(it);
+  }
   W.control = function (f, inp, dt) {
     const g = f.g;
     // Ein Knopf für alles: nah → Nahkampf (Faust/Nahkampfwaffe), weit → schießen
@@ -1861,6 +1948,7 @@ body.in-lobby #lb-bg{display:block}
       if (inp.aimHeld && gunUse && (inp.aimSrc !== 'mouse' || f.active === 'gun')) { f.yaw = inp.aim; f.aimT = Math.max(f.aimT, 0.25); if (f.active !== 'gun') { f.active = 'gun'; f.swapT = 0.12; } }
       if (inp.aimFire || inp.shoot) inp = Object.assign({}, inp, { shoot: true, attack: false });
     }
+    if (f.human) inp = unified(f, inp, dt);   // Menschen: eine Angriffstaste, Aufladen, Werfen
     if (inp.attack) {
       let bd = 1e9, best = null;
       for (const o of enemies(g, f)) { const d = Math.hypot(o.p[0] - f.p[0], o.p[2] - f.p[2]); if (d < bd) { bd = d; best = o; } }
@@ -1875,8 +1963,10 @@ body.in-lobby #lb-bg{display:block}
     // legendäre Versorgungskiste bewusst öffnen (Wechseln-/Aufheben-Taste)
     if (inp.sw && S3.X && S3.X.tryOpen(f)) usedSw = true;
     f.nearCrate = S3.X ? S3.X.nearCrate(g, f) : null;
-    if (inp.ability && S3.X) S3.X.useAbility(f);
-    if (inp.dash && S3.X) S3.X.tryDash(f, inp);   // Ausweich-Dash: hat jede Figur
+    if (S3.X && (inp.ability || inp.dash)) {   // ein Fähigkeits-Platz: Dash (Standard) oder die gewählte Fähigkeit, die den Dash ersetzt
+      const dashSlot = !f.ab || f.ab.id === 'dash' || f.ab.id === 'none';
+      if (dashSlot) S3.X.tryDash(f, inp); else if (inp.ability || f.human) S3.X.useAbility(f);
+    }
     if (it) {
       if (it.def.kind === 'ammo' ? !!f.gun : !f[it.def.kind]) pickup(g, f, it);
       else if (inp.sw && !usedSw) { pickup(g, f, it); usedSw = true; }
@@ -1908,7 +1998,7 @@ body.in-lobby #lb-bg{display:block}
           if (Math.random() < 0.3 + f.charge * 0.6) { const a = rand(0, 6.28), r0 = 0.5 + f.charge * 0.5; g.part([mz[0] + Math.cos(a) * r0, mz[1] + rand(-0.4, 0.4), mz[2] + Math.sin(a) * r0], [-Math.cos(a) * r0 * 5, rand(-0.5, 0.5), -Math.sin(a) * r0 * 5], [1, 0.2, 0.15], rand(0.05, 0.1) + f.charge * 0.06, 0.18, 0, 0.9); }
           f.chargeAt = mz;
         } else if (f.gun.ammo <= 0) tryFire(f);   // leer → Nachladen auslösen
-      } else if (f.charge > 0) { f.chargePow = f.charge; f.charge = 0; tryFire(f); }
+      } else if (f.charge > 0) { if (!f.aimIn) { const tg = aimAssist(f, d.range, 0.6); if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]); } f.chargePow = f.charge; f.charge = 0; tryFire(f); }   // Loslassen: auf Gegner vorne ausrichten
     }
     // Schießen (gedrückt halten)
     else if (inp.shoot && f.gun && !f.att) {
@@ -2038,7 +2128,9 @@ body.in-lobby #lb-bg{display:block}
           if (o.dodge > 0) continue;
           a.hit.add(o);
           const dir2 = M.norm([o.p[0] - f.p[0], 0, o.p[2] - f.p[2]]);
-          o.takeHit({ dmg: d.dmg, kb: d.kb, up: d.style === 'overhead' ? d.up * 1.2 : d.up, fx: d.fx, heavy: d.heavy }, dir2, f, hitP);
+          const pw = a.pow || 0;   // aufgeladener Waffenschlag: mehr Schaden und Wucht
+          o.takeHit({ dmg: d.dmg * (1 + 1.1 * pw), kb: d.kb * (1 + 0.9 * pw), up: (d.style === 'overhead' ? d.up * 1.2 : d.up) * (1 + 0.5 * pw), fx: d.fx, heavy: d.heavy || pw > 0.5 }, dir2, f, hitP);
+          if (pw > 0) { f.g.hitstop = Math.max(f.g.hitstop, 0.04 + 0.05 * pw); f.g.shake(0.1 + 0.3 * pw); }
           onMeleeHit(f, o, d, hitP);
         }
       }
@@ -2162,7 +2254,8 @@ body.in-lobby #lb-bg{display:block}
       if (k === 'void' && Math.random() < 0.9) g.part(pr.p, [rand(-1, 1), rand(-1, 1), rand(-1, 1)], [0.6, 0.25, 1], rand(0.1, 0.2), 0.35, 0, 0.9);
       if (k === 'elec' && Math.random() < 0.7) g.part(pr.p, [rand(-2, 2), rand(-2, 2), rand(-2, 2)], [0.7, 0.9, 1], 0.08, 0.15, 0, 0.85);
       if (k === 'grenade' && Math.random() < 0.5) g.part(pr.p, [0, 0.5, 0], [0.6, 0.6, 0.6], 0.12, 0.4, -1, 0.95);
-      if (pr.life <= 0) { if (pr.def.blast) impact(g, pr, { q: pr.p }); pr.dead = true; }
+      if (k === 'thrown') pr.spin += dt * 16;
+      if (pr.life <= 0) { if (pr.def.blast) impact(g, pr, { q: pr.p }); if (k === 'thrown') dropThrown(g, pr, pr.p); pr.dead = true; }
       if (pr.p[1] < w.voidY - 6) pr.dead = true;
     }
     for (const p of g.projs) if (p.dead && p.o && (p.def.tracer || p.def.beam || p.big)) addTrail(g, p.o, p.p, p.pow !== undefined ? [1, 0.2, 0.15] : p.def.beam ? [0.4, 1, 1] : p.big ? [1, 0.8, 0.2] : [1, 0.9, 0.6], p.pow !== undefined ? 0.06 + 0.12 * p.pow : p.def.beam ? 0.06 : 0.05, p.pow !== undefined ? 0.45 : 0.14);
@@ -2201,6 +2294,14 @@ body.in-lobby #lb-bg{display:block}
   }
   function impact(g, pr, hit) {
     const d = pr.def, q = hit.q, k = pr.kind;
+    if (k === 'thrown') {   // geworfene Waffe: harter Treffer, danach liegt sie am Boden
+      if (hit.o) {
+        const dir = M.norm([pr.v[0], 0, pr.v[2]]), hp0 = hit.o.hp;
+        hit.o.takeHit({ dmg: pr.dmg, kb: d.kb + pr.w.rar, up: 4, heavy: true }, dir, pr.owner, q);
+        if (hit.o.hp < hp0) { g.hitstop = Math.max(g.hitstop, 0.05); g.shake(0.25); g.sound('thud'); g.hitFx(q, 16, null); if (pr.owner && pr.owner.human) g.sound('hitmark'); }
+      } else g.sound('clink');
+      dropThrown(g, pr, q); return;
+    }
     if (hit.box && hit.box.dhp && d.blast && S3.X) S3.X.projBox(g, pr, hit.box, q);
     if (d.blast) {
       if (d.vortex) {   // Schwarzes Loch: erst ansaugen, dann Implosion
@@ -2361,6 +2462,12 @@ body.in-lobby #lb-bg{display:block}
         R.draw('sphere', M.trs(pr.p, 0, [sz, sz, sz]), [1, 0.3, 0.25], { emis: [1.6, 0.2, 0.15], noShadow: true });
         R.draw('sphere', M.trs(pr.p, 0, [sz * 2, sz * 2, sz * 2]), [1, 0.2, 0.15], { alpha: 0.3, emis: [1, 0.1, 0.05], noShadow: true });
         R.draw('cyl', M.segment(M.sub(pr.p, M.mul(vn, back)), pr.p, sz * 0.7), [1, 0.25, 0.2], { alpha: 0.45, emis: [1.2, 0.15, 0.1], noShadow: true });
+        continue;
+      }
+      if (k === 'thrown') {   // geworfene Waffe dreht sich im Flug
+        const side = M.norm(M.cross(vn, [0, 1, 0])), Z = M.norm(M.add(M.mul(vn, Math.cos(pr.spin)), M.mul([0, 1, 0], Math.sin(pr.spin)))), Y = M.norm(M.cross(side, Z));
+        const len = Math.max(...pr.w.model.map((pt) => pt.c[2] + pt.len / 2)) * 0.6;
+        W.drawModel(R, pr.w, M.sub(pr.p, M.mul(Z, len)), Z, Y, 1.25, {});
         continue;
       }
       if (k === 'bullet' || k === 'pellet') {
@@ -2653,9 +2760,9 @@ body.in-lobby #lb-bg{display:block}
     none: { name: 'Keine', icon: '', cd: 0 },
   };
   // Freischalten mit Level (Dash hat jede Figur von Anfang an); Beschreibung für die Auswahl im Hauptmenü
-  X.ABIL_LV = { superjump: 3, speed: 6, shield: 10, shockwave: 15 };
-  X.ABIL_TXT = { superjump: 'Riesiger Sprung nach oben – rettet dich auch aus dem Abgrund.', speed: 'Ein paar Sekunden lang viel schneller laufen.', shield: 'Ein Schild schluckt kurz den meisten Schaden.', shockwave: 'Stößt alle Gegner in deiner Nähe weg.' };
-  X.ABIL = ABIL; X.ABIL_IDS = Object.keys(ABIL).filter((id) => id !== 'dash' && id !== 'none');   // Dash hat jetzt jede Figur auf eigenem Knopf
+  X.ABIL_LV = { dash: 0, superjump: 3, speed: 6, shield: 10, shockwave: 15 };
+  X.ABIL_TXT = { dash: 'Standard. Kurzer Sprint zur Seite, kurz unverwundbar – auch in der Luft.', superjump: 'Riesiger Sprung nach oben – rettet dich auch aus dem Abgrund.', speed: 'Ein paar Sekunden lang viel schneller laufen.', shield: 'Ein Schild schluckt kurz den meisten Schaden.', shockwave: 'Stößt alle Gegner in deiner Nähe weg.' };
+  X.ABIL = ABIL; X.ABIL_IDS = Object.keys(ABIL).filter((id) => id !== 'none');   // 'dash' = Standard; andere Fähigkeiten ersetzen ihn   // Dash hat jetzt jede Figur auf eigenem Knopf
   // ------------------------------------------------------------ Ausweich-Dash (alle Figuren, auch in der Luft)
   const DASH = X.DASH = { t: 0.13, spd: 22, inv: 0.2, cd: 1.1, air: 1 };   // Dauer, Tempo, Unverwundbarkeit, Abklingzeit (s), Luft-Dashes pro Sprung
   X.tryDash = function (f, inp) {
@@ -2923,7 +3030,7 @@ body.in-lobby #lb-bg{display:block}
       if (k === 'ammo') ammo();
       if (k === 'shield') { X.giveShield(f, 7, 70); got.push('Schutzschild'); }
       if (k === 'speed') { f.speedT = 6; got.push('Geschwindigkeitsschub'); }
-      if (k === 'ability') { if (f.ab.id === 'none') { f.dashCd = 0; got.push('Dash bereit'); } else { f.ab.cd = 0; f.ab.over = true; got.push('Überladene ' + ABIL[f.ab.id].name); } }
+      if (k === 'ability') { if (f.ab.id === 'none' || f.ab.id === 'dash') { f.dashCd = 0; got.push('Dash bereit'); } else { f.ab.cd = 0; f.ab.over = true; got.push('Überladene ' + ABIL[f.ab.id].name); } }
     };
     if (id === 'combo') { apply(pick(['shield', 'speed'])); ammo(); if (Math.random() < 0.5) apply('special'); } else apply(id);
     c.reward = got; c.rewardT = 0;
@@ -3142,17 +3249,18 @@ body.in-lobby #lb-bg{display:block}
     const ids = X.ABIL_IDS; let hk = 0;
     g.fighters.forEach((f, i) => {
       let id = null;
-      if (f.human) { const c = cfg.abilities && cfg.abilities[hk]; id = c === 'none' ? 'none' : c && c !== 'random' && c !== 'dash' && ABIL[c] ? c : null; hk++; }   // 'none' = noch keine Fähigkeit freigeschaltet
+      if (f.human) { const c = cfg.abilities && cfg.abilities[hk]; id = !c || c === 'none' || c === 'dash' ? 'dash' : c !== 'random' && ABIL[c] ? c : null; hk++; }   // Menschen: Dash ist Standard
       f.abilityId = id || pick(ids);
     });
   };
   X.resetFighter = function (f) {
-    f.ab = { id: f.abilityId || 'superjump', cd: 0, over: false }; f.dashCd = 0; f.dodgeAll = 0; f.airDashes = 0;
+    f.ab = { id: f.abilityId || 'dash', cd: 0, over: false }; f.dashCd = 0; f.dodgeAll = 0; f.airDashes = 0;
     f.shield = null; f.speedT = 0; f.dashT = 0; f.dodge = 0; f.abCharge = 0; f.superT = 0; f.lavaCd = 0; f.zapCd = 0; f.trapCd = 0;
   };
   X.giveShield = function (f, t, hp) { f.shield = { t, hp, max: hp, crack: 0 }; f.g.sound('shield'); };
   X.useAbility = function (f) {
-    if (!f.ab || f.ab.id === 'none' || f.ab.cd > 0 || !f.alive || f.stun > 0) return false;
+    if (f.ab && (f.ab.id === 'dash' || f.ab.id === 'none')) return X.tryDash(f);
+    if (!f.ab || f.ab.cd > 0 || !f.alive || f.stun > 0) return false;
     const g = f.g, A = ABIL[f.ab.id], over = f.ab.over, k = over ? 1.4 : 1;
     f.ab.over = false; f.ab.cd = A.cd;
     const col = f.col;
@@ -3205,7 +3313,7 @@ body.in-lobby #lb-bg{display:block}
     if (f.speedT > 0 && Math.random() < 0.7) g.part([f.p[0], f.p[1] + rand(0.2, 1.6), f.p[2]], [rand(-0.3, 0.3), 0, rand(-0.3, 0.3)], [1, 0.9, 0.3], rand(0.08, 0.15), 0.35, 0, 0.9);
     if (f.superT > 0 && !f.onGround && Math.random() < 0.8) g.part([f.p[0], f.p[1] + 0.2, f.p[2]], [0, -1, 0], f.col, rand(0.1, 0.2), 0.4, 0, 0.9);
   };
-  X.moveMul = function (f) { return (f.speedT > 0 ? 1.65 : 1) * (f.abCharge > 0 ? 0.3 : 1) * (f.charge > 0 ? 0.3 : 1) * (f.gun && f.gun.def.spin && f.spin > 0.3 && f.g.time - (f.lastShotT || 0) < 0.25 ? 0.72 : 1); };   // Mini-Gun: schwer beim Dauerfeuer
+  X.moveMul = function (f) { return (f.speedT > 0 ? 1.65 : 1) * (f.abCharge > 0 ? 0.3 : 1) * (f.charge > 0 ? 0.3 : 1) * (f.mcharge > 0 ? 0.45 : 1) * (f.gun && f.gun.def.spin && f.spin > 0.3 && f.g.time - (f.lastShotT || 0) < 0.25 ? 0.72 : 1); };   // Mini-Gun: schwer beim Dauerfeuer
   /** Treffer abwandeln: Dash weicht aus, Schild schluckt Schaden */
   X.modHit = function (f, d, at) {
     if (f.spawnProt > 0) { const g = f.g; if (g.time - (f._protFx || -9) > 0.15) { f._protFx = g.time; for (let i = 0; i < 8; i++) g.part(at || f.center(), [rand(-3, 3), rand(0, 3), rand(-3, 3)], [1, 1, 1], 0.1, 0.25, 0, 0.9); g.sound('shieldhit'); } return null; }   // frisch wieder eingestiegen: sichtbar abgeblockt
@@ -4171,8 +4279,8 @@ body.in-lobby #lb-bg{display:block}
       mk('setup', '<div class="panel"><h2 id="setup-title">Einrichtung</h2><div id="setup-body"></div><div class="menu row"><button class="sec" data-a="back">Zurück</button><button class="pri" data-a="start">Los geht\'s!</button></div></div>');
       mk('controls', `<div class="panel wide ctl-panel"><h2>Steuerung</h2><div class="ctl-scroll"><table class="keys ctl">
         <tr><th></th><th class="c0">Spieler 1</th><th class="c1">Spieler 2</th><th class="c2">Gamepad</th><th class="c3">Handy / Tablet</th></tr>
-        <tr><th>Laufen</th><td>W A S D</td><td>Pfeiltasten</td><td>linker Stick</td><td>Joystick links</td></tr><tr><th>Springen <small>2× drücken = Doppelsprung</small></th><td>Leertaste</td><td>Shift rechts / Num 0</td><td>A</td><td>⤒ Sprung</td></tr><tr><th>Ausweich-Dash <small>auch in der Luft, kurz unverwundbar</small></th><td>Shift links / V</td><td>Ü / Strg rechts / Num 7</td><td>Stick drücken (L3 / R3)</td><td>💨 Dash</td></tr><tr><th>Schlagen</th><td>F</td><td>. / Num 1</td><td>X</td><td>⚔️</td></tr><tr><th>Treten</th><td>G</td><td>- / Num 2</td><td>B</td><td>🦵</td></tr><tr><th>Schießen</th><td>H</td><td>Enter / Num 3</td><td>RB / RT</td><td>🔫</td></tr><tr><th>Wechseln / Aufheben / Kiste öffnen</th><td>Q / E</td><td>Ä / Num 4</td><td>Y</td><td>⇄ / ✋</td></tr><tr><th>Nachladen <small>passiert automatisch, Taste optional</small></th><td>R</td><td># / Num 5</td><td>LB</td><td>↻</td></tr><tr><th>Fähigkeit</th><td>C</td><td>Ö / Num 6</td><td>LT</td><td>★</td></tr><tr><th>Pause</th><td>Esc / P</td><td>Esc / P</td><td>—</td><td>⏸ oben</td></tr></table></div>
-        <p class="hint">Allein am PC: auch Pfeiltasten, Maus links = schießen, rechts = Nahkampf, J/K/L/I/O, U = Fähigkeit, N = Dash. Im Spiel zeigt <b>Tab</b> die Tasten an.<br>Waffen fallen nach ein paar Sekunden vom Himmel. Über eine Waffe laufen = aufheben (freier Platz), sonst mit Wechseln-Taste tauschen.<br>Fässer, Energiebehälter und Minen explodieren. Kisten, Geländer, Säulen und kleine Plattformen gehen kaputt.<br>Legendäre Versorgungskisten mit der Wechseln-Taste öffnen. Achte auf Arena-Ereignisse!</p>
+        <tr><th>Laufen</th><td>W A S D</td><td>Pfeiltasten</td><td>linker Stick</td><td>Joystick links (wo du hintippst)</td></tr><tr><th>Springen <small>2× drücken = Doppelsprung</small></th><td>Leertaste</td><td>Shift rechts / Num 0</td><td>A</td><td>⤒ Sprung</td></tr><tr><th>Angriff <small>Gegner nah = zuschlagen (Waffe oder Faust), weiter weg = schießen. Halten = Power-Schlag aufladen bzw. Dauerfeuer / Plasma-Sniper laden</small></th><td>F / H (auch G)</td><td>. / Enter (auch -)</td><td>X / RT</td><td>⚔️ Angriff (ziehen = selbst zielen)</td></tr><tr><th>Fähigkeit <small>Standard: Dash (kurz unverwundbar, auch in der Luft). Andere Fähigkeiten ersetzen ihn – Auswahl im Hauptmenü</small></th><td>Shift links / V / C</td><td>Ü / Strg rechts / Ö</td><td>LT / L3</td><td>💨 Fähigkeit</td></tr><tr><th>Werfen / Nehmen / Öffnen <small>wirft die aktuelle Waffe auf den nächsten Gegner; auf einer Waffe: tauschen; an der Kiste: öffnen</small></th><td>Q / E</td><td>Ä / Num 4</td><td>Y</td><td>🤾 erscheint nur, wenn möglich</td></tr><tr><th>Pause</th><td>Esc / P</td><td>Esc / P</td><td>—</td><td>⏸ oben</td></tr></table></div>
+        <p class="hint">Allein am PC: auch Pfeiltasten, Maus links = Angriff (zielt zur Maus), J/K/L = Angriff, I = Werfen, U/N = Fähigkeit. Nachladen passiert automatisch. Im Spiel zeigt <b>Tab</b> die Tasten an.<br>Waffen fallen nach ein paar Sekunden vom Himmel. Über eine Waffe laufen = aufheben (freier Platz), sonst mit Wechseln-Taste tauschen.<br>Fässer, Energiebehälter und Minen explodieren. Kisten, Geländer, Säulen und kleine Plattformen gehen kaputt.<br>Legendäre Versorgungskisten mit der Wechseln-Taste öffnen. Achte auf Arena-Ereignisse!</p>
         <div class="menu"><button class="pri" data-a="back">Zurück</button></div></div>`);
       mk('pause', '<div class="panel"><h2>Pause</h2><div class="menu"><button class="pri" data-a="resume">Weiter</button><button data-a="restart">Runde neu starten</button><button data-a="controls">Steuerung</button><button data-a="music" class="mus">🎵 Musik: An</button><button class="sec" data-a="menu">Hauptmenü</button></div></div>');
       mk('stats', '<div class="panel wide"><h2>📊 Statistiken &amp; Erfolge</h2><div id="stats-body"></div><div class="menu row"><button class="sec" data-a="statsreset">Zurücksetzen</button><button class="pri" data-a="back">Zurück</button></div></div>');
@@ -4333,8 +4441,8 @@ body.in-lobby #lb-bg{display:block}
         if (!f.human) { if (c._wp !== '') { c._wp = ''; c.querySelector('.wp').innerHTML = ''; } return; }
         const R = S3.W.RAR, m = f.melee, gn = f.gun;
         let wp = `<span class="on">${m ? `<em style="color:${R[m.def.rar].col}">⚔️</em>` : '👊'}${gn ? ` <em style="color:${R[gn.def.rar].col}">🔫</em> ${f.reloadT > 0 ? '↻' : gn.ammo + '/' + gn.reserve}` : ''}`;
-        if (f.ab && f.ab.id !== 'none') { const A = S3.X.ABIL[f.ab.id]; wp += ` · ${A.icon} ${f.ab.cd > 0 ? Math.ceil(f.ab.cd) + 's' : '✔'}`; }
-        wp += ` · 💨 ${(f.dashCd || 0) > 0 ? (f.dashCd).toFixed(1) + 's' : '✔'}`;
+        if (f.ab && f.ab.id !== 'none' && f.ab.id !== 'dash') { const A = S3.X.ABIL[f.ab.id]; wp += ` · ${A.icon} ${f.ab.cd > 0 ? Math.ceil(f.ab.cd) + 's' : '✔'}`; }
+        else wp += ` · 💨 ${(f.dashCd || 0) > 0 ? (f.dashCd).toFixed(1) + 's' : '✔'}`;
         wp += '</span>';
         if (c._wp !== wp) { c._wp = wp; c.querySelector('.wp').innerHTML = wp; }
       });
@@ -4388,19 +4496,19 @@ body.in-lobby #lb-bg{display:block}
       if (!showTouch && this.jid !== null) this.resetJoy();
       this.touchEl.style.display = showTouch ? 'block' : 'none';
       this.touchEl.classList.toggle('is-simple', this.cfg.touchMode !== 'pro');
-      if (showTouch) { // Wechsel-Knopf wird zu „Aufheben“, wenn man auf einer Waffe steht
-        const p1 = g.fighters.find((f) => f.human && f.hk === 0), b = this.touchEl.querySelector('[data-t=sw]');
-        const lbl = p1 && p1.nearItem && p1.nearItem.def.kind !== 'ammo' && p1[p1.nearItem.def.kind] ? '✋' : '⇄';
-        if (b._l !== lbl) { b._l = lbl; b.innerHTML = lbl + '<small>' + (lbl === '✋' ? 'Nehmen' : 'Wechseln') + '</small>'; }
-        const rb = this.touchEl.querySelector('[data-t=reload]'), sb = this.touchEl.querySelector('[data-t=shoot]'), hasGun = !!(p1 && p1.gun);
-        rb.style.opacity = sb.style.opacity = hasGun ? '1' : '0.35';
-        if (p1 && p1.ab) for (const ab of this.touchEl.querySelectorAll('[data-t=ability]')) { ab.style.display = p1.ab.id === 'none' ? 'none' : ''; if (p1.ab.id === 'none') continue; const A = S3.X.ABIL[p1.ab.id], k = p1.ab.cd > 0 ? p1.ab.cd / A.cd : 0; const sp = ab.querySelector('span'); if (sp._l !== A.icon) { sp._l = A.icon; sp.textContent = A.icon; }
-          ab.querySelector('i').style.background = `conic-gradient(rgba(0,0,0,.55) ${Math.round(k * 360)}deg, transparent 0)`; ab.classList.toggle('ready', k === 0); }
-        // Aufheben-Knopf (einfach) nur zeigen, wenn es etwas zu nehmen oder eine Kiste zu öffnen gibt
-        const ctx = this.touchEl.querySelector('.ctx'), want = p1 && (p1.nearCrate || (p1.nearItem && p1.nearItem.def.kind !== 'ammo' && p1[p1.nearItem.def.kind]));
-        ctx.classList.toggle('show', !!want); if (want) { const t2 = p1.nearCrate ? '📦<small>Öffnen</small>' : '✋<small>Tauschen</small>'; if (ctx._h !== t2) { ctx._h = t2; ctx.innerHTML = t2; } }
-        if (p1 && p1.nearCrate && b._l !== '📦') { b._l = '📦'; b.innerHTML = '📦<small>Öffnen</small>'; }
-        if (p1) for (const db of this.touchEl.querySelectorAll('[data-t=dash]')) { const k = (p1.dashCd || 0) / S3.X.DASH.cd; db.querySelector('i').style.background = `conic-gradient(rgba(0,0,0,.55) ${Math.round(k * 360)}deg, transparent 0)`; db.classList.toggle('ready', k === 0); }
+      if (showTouch) { // Knöpfe passen sich an: Fähigkeit (Dash oder gewählte), Werfen/Nehmen/Öffnen nur wenn möglich
+        const p1 = g.fighters.find((f) => f.human && f.hk === 0); if (p1) {
+          const X = S3.X, ab = this.touchEl.querySelector('[data-t=ability]'), dashSlot = !p1.ab || p1.ab.id === 'dash' || p1.ab.id === 'none';
+          const A = dashSlot ? X.ABIL.dash : X.ABIL[p1.ab.id], k = dashSlot ? (p1.dashCd || 0) / X.DASH.cd : p1.ab.cd > 0 ? p1.ab.cd / A.cd : 0;
+          const ah = `<span>${A.icon}</span><small>${dashSlot ? 'Dash' : A.name}</small><i></i>`;
+          if (ab._h !== ah) { ab._h = ah; ab.innerHTML = ah; }
+          ab.querySelector('i').style.background = `conic-gradient(rgba(0,0,0,.55) ${Math.round(k * 360)}deg, transparent 0)`; ab.classList.toggle('ready', k === 0);
+          const th = this.touchEl.querySelector('[data-t=throw]'), it = p1.nearItem, swap = it && it.def.kind !== 'ammo' && p1[it.def.kind];
+          const t2 = p1.nearCrate ? '📦<small>Öffnen</small>' : swap ? '✋<small>Nehmen</small>' : p1.gun || p1.melee ? '🤾<small>Werfen</small>' : '';
+          th.classList.toggle('show', !!t2); if (t2 && th._h !== t2) { th._h = t2; th.innerHTML = t2; }
+          const at = this.touchEl.querySelector('[data-t=attack]'), ch = Math.max(p1.mcharge || 0, p1.charge || 0);
+          at.style.setProperty('--ch', ch.toFixed(2)); at.classList.toggle('charging', ch > 0);
+        }
       }
     },
 
@@ -4408,15 +4516,12 @@ body.in-lobby #lb-bg{display:block}
     initTouch() {
       this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
       const t = document.createElement('div'); t.id = 'touch';
+      // Ein Layout für Handy und Tablet: links Joystick, rechts höchstens 4 Knöpfe um den großen Angriffsknopf (Daumenbogen)
       t.innerHTML = '<div class="joy-zone"><div class="joy-base"><div class="joy-knob"></div></div><span class="joy-lbl">Laufen</span></div>' +
-        '<div class="tb pro" data-t="jump" style="right:1.2em;bottom:6.4em">⤒<small>Sprung ×2</small></div><div class="tb pro" data-t="punch" style="right:6.4em;bottom:1.2em">⚔️<small>Schlag</small></div><div class="tb pro" data-t="kick" style="right:1.2em;bottom:1.2em">🦵<small>Tritt</small></div>' +
-        '<div class="tb shoot pro" data-t="shoot" style="right:6.4em;bottom:6.4em">🔫<small>Schuss</small></div><div class="tb small pro" data-t="sw" style="right:14em;bottom:1.7em">⇄</div><div class="tb small pro" data-t="reload" style="right:14em;bottom:6.4em">↻<small>Laden</small></div>' +
-        '<div class="tb ab pro" data-t="ability" style="right:1.4em;bottom:11.4em"><span>★</span><small>Fähigkeit</small><i></i></div>' +
-        '<div class="tb dash pro" data-t="dash" style="right:6.6em;bottom:11.6em"><span>💨</span><small>Dash</small><i></i></div>' +
-        // einfache Steuerung
-        '<div class="tb big simple" data-t="attack" style="right:1em;bottom:1em">⚔️<small>Angriff</small></div><div class="tb simple" data-t="jump" style="right:7.6em;bottom:1.2em">⤒<small>Sprung ×2</small></div>' +
-        '<div class="tb ab simple" data-t="ability" style="right:1.4em;bottom:7.6em"><span>★</span><small>Fähigkeit</small><i></i></div><div class="tb ctx simple" data-t="sw" style="right:7.4em;bottom:7.4em">✋<small>Nehmen</small></div>' +
-        '<div class="tb dash simple" data-t="dash" style="right:13.4em;bottom:1.5em"><span>💨</span><small>Dash</small><i></i></div>';
+        '<div class="tb atk" data-t="attack">⚔️<small>Angriff</small><em>halten = aufladen</em></div>' +
+        '<div class="tb jmp" data-t="jump">⤒<small>Sprung ×2</small></div>' +
+        '<div class="tb ab abl" data-t="ability"><span>💨</span><small>Dash</small><i></i></div>' +
+        '<div class="tb thr" data-t="throw">🤾<small>Werfen</small></div>';
       this.root.appendChild(t); this.touchEl = t;
       const T = S3.Input.touch;
       t.querySelectorAll('.tb').forEach((b) => {
@@ -5748,7 +5853,7 @@ body.in-lobby #lb-bg{display:block}
   const S3 = window.S3, M = S3.M;
   const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
   const PREFIX = 'stickfury-room-', SNAP_DT = 0.05, INPUT_DT = 0.033, MAX_GUESTS = 3;
-  const EDGE = ['jump', 'punch', 'kick', 'sw', 'reload', 'ability', 'aimFire', 'dash'], LEVEL = ['shoot', 'attack', 'aimHeld'], NUM = ['aim', 'aimD'];
+  const EDGE = ['jump', 'punch', 'kick', 'sw', 'reload', 'ability', 'aimFire', 'dash', 'throw'], LEVEL = ['shoot', 'attack', 'aimHeld', 'attackHeld'], NUM = ['aim', 'aimD'];
   const SKIP = new Set(['g', 'ai', 'hit']);
   const qs = new URLSearchParams(location.search), TEST = qs.get('nettest');
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -6290,9 +6395,9 @@ body.in-lobby #lb-bg{display:block}
     // ---------------------------------------------------------- Fähigkeiten: Dash für alle, der Rest wird mit Level freigeschaltet
     ABIL_ICO: { superjump: 'jump', speed: 'bolt', shield: 'shield', shockwave: 'burst', dash: 'dash' },
     abilOpen(id) { const lv = S3.X.ABIL_LV[id]; return this.dev() || (lv !== undefined && S3.Rewards.p.lvl >= lv); },
-    abilFor(pr) {   // gewählte Fähigkeit, sonst die erste freigeschaltete, sonst keine
+    abilFor(pr) {   // gewählte Fähigkeit (ersetzt den Dash), sonst Dash
       if (pr.ability && pr.ability !== 'none' && this.abilOpen(pr.ability)) return pr.ability;
-      return S3.X.ABIL_IDS.find((id) => this.abilOpen(id)) || 'none';
+      return 'dash';
     },
     renderAbil() {
       const el = document.getElementById('lb-abilm'), X = S3.X, pr = this.prefs(), cur = this.abilFor(pr), lvl = S3.Rewards.p.lvl;
@@ -6302,8 +6407,7 @@ body.in-lobby #lb-bg{display:block}
         return `<button class="lb-ab${id === cur ? ' on' : ''}${open ? '' : ' locked'}" data-a="lb-ab" data-v="${id}"${open ? '' : ' disabled'}><span class="ai">${ic(this.ABIL_ICO[id])}</span><span class="at"><b>${A.name}</b><small>${X.ABIL_TXT[id]}</small></span><em>${open ? (id === cur ? 'Gewählt' : 'Wählen') : 'ab Level ' + X.ABIL_LV[id]}</em></button>`;
       }).join('');
       el.innerHTML = `<div class="lb-sheet-in"><h2>Fähigkeit</h2>
-        <div class="lb-ab std"><span class="ai">${ic('dash')}</span><span class="at"><b>Ausweich-Dash</b><small>Hat jeder. Kurz unverwundbar, auch in der Luft.</small></span><em>Immer dabei</em></div>
-        <p class="lb-sub">Dazu eine Fähigkeit wählen. Neue gibt es mit höherem Level (du bist Level ${lvl}).</p>
+        <p class="lb-sub">Du hast einen Fähigkeits-Knopf. Standard ist der Dash – eine andere Fähigkeit ersetzt ihn. Neue gibt es mit höherem Level (du bist Level ${lvl}).</p>
         <div class="lb-abs">${rows}</div>
         <button class="lb-done" data-a="lb-abil-x">Fertig</button></div>`;
     },
@@ -6387,7 +6491,7 @@ body.in-lobby #lb-bg{display:block}
       }
       el.querySelector('.lb-hint').style.display = pr.hint || room ? 'none' : '';
       { const ab = el.querySelector('.lb-abil'), id = this.abilFor(pr), X = S3.X, next = X.ABIL_IDS.filter((x) => !this.abilOpen(x)).sort((a, b) => X.ABIL_LV[a] - X.ABIL_LV[b])[0];
-        const h = id === 'none' ? `${ic('dash')}<span>Dash<small>Neue Fähigkeit ab Level ${X.ABIL_LV[next]}</small></span>` : `${ic(this.ABIL_ICO[id])}<span>${X.ABIL[id].name}<small>+ Dash · ändern</small></span>`;
+        const h = id === 'dash' ? `${ic('dash')}<span>Dash<small>${next ? 'Neue Fähigkeit ab Level ' + X.ABIL_LV[next] : 'Fähigkeit ändern'}</small></span>` : `${ic(this.ABIL_ICO[id])}<span>${X.ABIL[id].name}<small>statt Dash · ändern</small></span>`;
         if (ab._h !== h) { ab._h = h; ab.innerHTML = h; } ab.style.display = Net && Net.role === 'guest' ? 'none' : ''; }
       this.renderRoom(); this.tick1s();
     },
@@ -6453,9 +6557,7 @@ body.in-lobby #lb-bg{display:block}
         }
         const pads = [...S3.pads()].filter(Boolean).length, touchOnly = S3.UI.isTouch && !pads;
         if ((pr.mode === 'ffa' || pr.mode === '3v1') && !touchOnly) { more += seg('Spieler an diesem Gerät', 'local', [[1, '1'], [2, '2'], [3, '3 🎮'], [4, '4 🎮']], pr.local); more += '<p class="lb-sub">Spieler 1 und 2 teilen sich die Tastatur. Spieler 3 und 4 brauchen ein Gamepad.</p>'; }
-        if (!S3.UI.isTouch) more += seg('Handy-Steuerung', 'touchMode', [['simple', 'Einfach'], ['pro', 'Profi']], c.touchMode);
       }
-      if (S3.UI.isTouch) more = seg('Handy-Steuerung', 'touchMode', [['simple', 'Einfach'], ['pro', 'Profi']], c.touchMode) + more;   // auf dem Handy immer sichtbar
       const showArena = pr.mode === 'train' || pr.mode === 'sandbox' || (dev && pr.mode !== 'online');
       const rules = pr.mode === 'online' || pr.mode === 'train' || dev ? '' : `<p class="lb-rules">${ic('dice')} Arena immer zufällig · 3 Leben · 5 Siege zum Gewinnen</p>`;
       el.innerHTML = `<div class="lb-sheet-in"><h2>Modus wählen</h2><div class="lb-cards">${cards}</div>
@@ -6992,9 +7094,9 @@ body.in-lobby #lb-bg{display:block}
   'use strict';
   const S3 = window.S3;
   const ROWS = {
-    0: [['W A S D', 'Laufen'], ['Leertaste', 'Springen · 2× = Doppelsprung'], ['Shift', 'Dash'], ['F', 'Schlag'], ['G', 'Tritt'], ['H', 'Schießen'], ['Q', 'Wechseln / Aufheben'], ['R', 'Laden'], ['C', 'Fähigkeit']],
-    1: [['Pfeile', 'Laufen'], ['Shift rechts', 'Springen ×2'], ['Ü', 'Dash'], ['.', 'Schlag'], ['-', 'Tritt'], ['Enter', 'Schießen'], ['Ä', 'Wechseln'], ['#', 'Laden'], ['Ö', 'Fähigkeit']],
-    pad: [['Stick', 'Laufen'], ['A', 'Springen ×2'], ['L3/R3', 'Dash'], ['X', 'Schlag'], ['B', 'Tritt'], ['RT', 'Schießen'], ['Y', 'Wechseln'], ['LB', 'Laden'], ['LT', 'Fähigkeit']],
+    0: [['W A S D', 'Laufen'], ['Leertaste', 'Springen · 2× = Doppelsprung'], ['F / H', 'Angriff · halten = aufladen'], ['Shift', 'Fähigkeit (Dash)'], ['Q', 'Werfen / Nehmen / Öffnen']],
+    1: [['Pfeile', 'Laufen'], ['Shift rechts', 'Springen ×2'], ['. / Enter', 'Angriff · halten = aufladen'], ['Ü', 'Fähigkeit (Dash)'], ['Ä', 'Werfen / Nehmen']],
+    pad: [['Stick', 'Laufen'], ['A', 'Springen ×2'], ['X / RT', 'Angriff · halten = aufladen'], ['LT / L3', 'Fähigkeit (Dash)'], ['Y', 'Werfen / Nehmen']],
   };
   const COLS = ['#e53935', '#1e88e5', '#43a047', '#fdd835'];
   let el = null, hint = null, pinned = false, sawKey = false, startT = 0, lastKey = '';
@@ -7015,7 +7117,7 @@ body.in-lobby #lb-bg{display:block}
     let h = '';
     humans.forEach((f) => {
       const n = 'Spieler ' + (f.hk + 1), col = f.colHex || COLS[f.idx % 4];
-      const noAb = f.ab && f.ab.id === 'none', list = (l) => noAb ? l.filter((x) => x[1] !== 'Fähigkeit') : l;
+      const abN = f.ab && f.ab.id !== 'dash' && f.ab.id !== 'none' ? S3.X.ABIL[f.ab.id].name : null, list = (l) => abN ? l.map((x) => x[1] === 'Fähigkeit (Dash)' ? [x[0], abN] : x) : l;
       if (pads[f.hk]) h += row(n + ' (Gamepad)', col, list(ROWS.pad));
       else if (ROWS[f.hk]) h += row(n, col, list(ROWS[f.hk]));
     });
@@ -7111,9 +7213,9 @@ body.in-lobby #lb-bg{display:block}
 
   SB.start = function (arena, ab) {
     const g = S3.game; S3.UI.hideAll();
-    SB.arena = arena; SB.ab = ab || 'none';
+    SB.arena = arena; SB.ab = ab && ab !== 'none' ? ab : 'dash';
     SB.starting = true;
-    g.startMatch({ slots: ['human', ...Array(SB.opts.n).fill('ai')], difficulty: 'noob', wins: 999, arena, lives: 99, gmode: 'ffa', abilities: [SB.ab, 'none', 'none', 'none'] });
+    g.startMatch({ slots: ['human', ...Array(SB.opts.n).fill('ai')], difficulty: 'noob', wins: 999, arena, lives: 99, gmode: 'ffa', abilities: [SB.ab, 'none', 'none', 'none'] });   // Dummys: Fähigkeit wird unten auf 'none' gesetzt
     SB.starting = false;
     g.sandbox = true; g.demoNoDrops = true; S3.Input.solo = true;
     SB.resetStats(); SB.applyBehav(); SB.render();
@@ -7218,7 +7320,7 @@ body.in-lobby #lb-bg{display:block}
       const g = S3.game, f = me(g), W = S3.W, R = W.RAR, X = S3.X;
       const cur = f ? (f.active === 'gun' && f.gun ? f.gun.def.id : f.active === 'melee' && f.melee ? f.melee.def.id : 'fist') : '';
       const btn = (d) => `<button data-sb="eq" data-v="${d.id}" style="--rc:${R[d.rar].col}" class="${cur === d.id ? 'on' : ''}">${d.name}${d.sig ? `<small>${d.sig}</small>` : ''}</button>`;
-      const abs = [['none', 'Keine']].concat(X.ABIL_IDS.map((id) => [id, X.ABIL[id].name]));
+      const abs = X.ABIL_IDS.map((id) => [id, id === 'dash' ? 'Dash' : X.ABIL[id].name]);
       el.innerHTML = `<h3>🛠 Testgelände <button data-sb="hide" title="B">✕</button></h3>
         <div class="sec">Schusswaffen</div><div class="grid">${W.GUNS.map(btn).join('')}</div>
         <div class="sec">Nahkampf</div><div class="grid">${W.MELEE.map(btn).join('')}<button data-sb="eq" data-v="fist" style="--rc:#888" class="${cur === 'fist' ? 'on' : ''}">👊 Fäuste</button></div>
@@ -7227,11 +7329,11 @@ body.in-lobby #lb-bg{display:block}
         <div class="row"><span>Verhalten</span>${seg('behav', [['stand', 'Stehen'], ['walk', 'Laufen'], ['jump', 'Springen'], ['fight', 'Kämpfen']], SB.opts.behav)}</div>
         <div class="row"><span>Leben beim Aufstehen</span>${seg('hp', [[100, '100'], [50, '50'], [10, '10']], SB.opts.hp)}</div>
         <div class="sec">Du</div>
-        <div class="row"><span>Fähigkeit</span>${seg('ab', abs, SB.ab || 'none')}</div>
+        <div class="row"><span>Fähigkeit</span>${seg('ab', abs, SB.ab && SB.ab !== 'none' ? SB.ab : 'dash')}</div>
         <div class="row"><span>Munition</span>${seg('inf', [[1, '∞ unendlich'], [0, 'normal']], SB.opts.inf ? 1 : 0)}</div>
         <div class="stats" id="sbx-stats"></div>
         <div class="row"><button data-sb="reset">Werte zurücksetzen</button><button data-sb="heal">Dummys heilen</button></div>
-        <div class="tip">T = nächste Schusswaffe · B = Menü ein/aus · Esc = Pause/Hauptmenü. Testgelände zählt nicht für Statistik und Belohnungen.</div>`;
+        <div class="tip">T = nächste Schusswaffe · B = Menü ein/aus · Esc = Pause/Hauptmenü · Angriff halten = Power-Schlag · Q = Waffe werfen. Testgelände zählt nicht für Statistik und Belohnungen.</div>`;
       SB.stats(true);
     };
     SB.stats = function (force) {
