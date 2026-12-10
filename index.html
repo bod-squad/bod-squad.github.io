@@ -912,6 +912,38 @@ body.in-lobby #lb-bg{display:block}
       ],
       spawns: [[-7, 2, -2], [7, 2, 2], [-3, 3, 0], [3, 3, 0]],
     },
+    {
+      // Schrottwerk – Schusswaffen-Arena: Container-Burgen links/rechts (Stahl = Abprallwände), Laufsteg als Scharfschützen-Posten,
+      // in der Mitte ein Stahlblock als Abprall-Kern; dazwischen Deckung, die nach und nach zerfällt (Beton, Holzkisten, Glas)
+      name: 'Schrottwerk', icon: '🛢️', voidY: -14, bounds: { x: 12, z: 8 },
+      look: { skyTop: [0.22, 0.16, 0.3], skyBot: [0.95, 0.55, 0.3], fog: [0.55, 0.36, 0.3], near: 26, far: 80, sun: [1.0, 0.78, 0.6], ambTop: [0.3, 0.28, 0.36], ambBot: [0.2, 0.15, 0.12] },
+      ambient: 'embers',
+      boxes: [
+        { c: [0, -1.5, 0], s: [23, 3, 14], col: '#5b5650', top: '#6f6a62' },                           // Betonboden
+        { c: [-8.5, 1.1, -4.2], s: [5, 2.2, 2.4], col: '#b23a2e', top: '#c9483a', metal: true },       // Container rot
+        { c: [-9.3, 1.1, 3.4], s: [2.4, 2.2, 5], col: '#2d5f9e', top: '#3a73b8', metal: true },        // Container blau
+        { c: [8.5, 1.1, 4.2], s: [5, 2.2, 2.4], col: '#3f7d3a', top: '#4d9146', metal: true },         // Container grün
+        { c: [9.3, 1.1, -3.4], s: [2.4, 2.2, 5], col: '#c46a1f', top: '#d87d2c', metal: true },        // Container orange
+        { c: [-9.3, 3.0, -4.2], s: [3, 1.6, 2.2], col: '#7d838f', top: '#8f95a1', metal: true },       // Aufsatz links (höchster Punkt)
+        { c: [9.3, 3.0, 4.2], s: [3, 1.6, 2.2], col: '#7d838f', top: '#8f95a1', metal: true },         // Aufsatz rechts
+        { c: [0, 0.9, 0], s: [2.2, 1.8, 1.2], col: '#4a4f5c', top: '#5a606e', metal: true },           // Stahlblock (Abprall-Kern)
+        { c: [0, 3.1, 0], s: [6, 0.35, 2], col: '#6c717b', top: '#8a8f9e', metal: true },              // Laufsteg
+        { c: [-3.6, 1.2, -6.6], s: [4, 2.4, 0.4], col: '#3d424d', top: '#4a505c', metal: true },       // Abprallwand hinten links
+        { c: [3.6, 1.2, -6.6], s: [4, 2.4, 0.4], col: '#3d424d', top: '#4a505c', metal: true },        // Abprallwand hinten rechts
+      ],
+      deco: [
+        { t: 'box', c: [-3.6, 2.0, -6.38], s: [4, 0.18, 0.05], col: '#ffc21a', emis: [0.5, 0.35, 0.05], noShadow: true },
+        { t: 'box', c: [3.6, 2.0, -6.38], s: [4, 0.18, 0.05], col: '#ffc21a', emis: [0.5, 0.35, 0.05], noShadow: true },
+        { t: 'box', c: [0, 1.6, 0.62], s: [2.2, 0.15, 0.04], col: '#ffc21a', emis: [0.5, 0.35, 0.05], noShadow: true },
+        { t: 'box', c: [0, 3.1, 1.02], s: [6, 0.08, 0.04], col: '#ff5a2a', emis: [0.9, 0.3, 0.1], noShadow: true },
+        { t: 'cyl', c: [-2.7, 1.6, 0], s: [0.2, 3.2, 0.2], col: '#555a66' }, { t: 'cyl', c: [2.7, 1.6, 0], s: [0.2, 3.2, 0.2], col: '#555a66' },
+        { t: 'box', c: [-20, 4, -24], s: [10, 16, 8], col: '#3a3236' }, { t: 'cyl', c: [-16, 12, -26], s: [1.6, 14, 1.6], col: '#4a3f42' },
+        { t: 'box', c: [18, 2, -28], s: [14, 12, 8], col: '#40363a' }, { t: 'cyl', c: [22, 12, -30], s: [1.4, 16, 1.4], col: '#4a3f42' },
+        { t: 'box', c: [0, -6, -34], s: [40, 10, 6], col: '#2e2729' },
+        { t: 'sphere', c: [10, 10, -48], s: [10, 10, 10], col: '#ffd08a', emis: [1, 0.7, 0.4] },
+      ],
+      spawns: [[-5.5, 2, 1], [5.5, 2, -1], [-2, 2, -4.6], [2, 2, 4.6]],
+    },
   ];
 
   class World {
@@ -1095,7 +1127,8 @@ body.in-lobby #lb-bg{display:block}
       let mx = ctrl ? inp.mx : 0, mz = ctrl ? inp.mz : 0;
       const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
       const slow = (this.att ? (this.att.type === 'weapon' ? this.att.def.move * 0.5 : 0.35) : 1) * S3.W.moveMul(this);
-      const fr = g.world.friction, acc = (this.onGround ? ACC_G * Math.max(0.18, fr) : ACC_A) * (this.stun > 0 ? 0.35 : 1);
+      const pulled = this.pullT > 0; if (pulled) this.pullT -= dt;   // im Sog eines Schwarzen Lochs: kaum Halt
+      const fr = g.world.friction, acc = (this.onGround ? ACC_G * Math.max(0.18, fr) : ACC_A) * (this.stun > 0 ? 0.35 : 1) * (pulled ? 0.3 : 1);
       for (const [i, m] of [[0, mx], [2, mz]]) {
         const want = m * MOVE * slow, d = want - this.v[i], mxd = acc * dt;
         this.v[i] += M.clamp(d, -mxd, mxd);
@@ -1130,7 +1163,7 @@ body.in-lobby #lb-bg{display:block}
       g.world.step(this, dt);
       if (this.onGround && this.wasAir && vyBefore < -8) { g.dust(this.p, 5); this.landT = 0.12; }
       this.wasAir = !this.onGround;
-      if (this.onGround && this.stun <= 0) { const f = Math.pow(0.0005, dt * g.world.friction); if (ml < 0.1) { this.v[0] *= f; this.v[2] *= f; } }
+      if (this.onGround && this.stun <= 0 && !pulled) { const f = Math.pow(0.0005, dt * g.world.friction); if (ml < 0.1) { this.v[0] *= f; this.v[2] *= f; } }
       const sp = Math.hypot(this.v[0], this.v[2]);
       this.phase += dt * (this.onGround ? sp * 1.9 : 0);
       // --- Abgrund
@@ -1467,6 +1500,8 @@ body.in-lobby #lb-bg{display:block}
         case 'thunderblaster': T(2300, 150, 0.24, 'square', 0.12); N(0.26, 0.38, 6000); T(80, 38, 0.32, 'sine', 0.32); break;
         case 'meteorcannon': T(95, 24, 0.65, 'sawtooth', 0.36); N(0.55, 0.6, 600); T(50, 20, 0.65, 'sine', 0.65); break;
         case 'voidlauncher': T(60, 520, 0.45, 'sine', 0.35); T(250, 48, 0.5, 'triangle', 0.18); break;
+        case 'voidhum': { const p = k || 0; T(50 + 60 * p, 40 + 40 * p, 0.3, 'sawtooth', 0.08 + 0.12 * p); break; }
+        case 'voidboom': N(0.9, 0.95, 400); T(80, 18, 0.9, 'sine', 0.8); T(400, 30, 0.6, 'sawtooth', 0.25); N(0.4, 0.5, 3000); break;
         default: N(0.09, 0.32, 2400); break;
       }
     },
@@ -1706,7 +1741,7 @@ body.in-lobby #lb-bg{display:block}
     grenadel: { dmg: 18, blast: 2.4, cluster: 3, sig: 'Splittergranate' },
     thunderblaster: { chainN: 3, sig: 'Kettenblitz' },
     meteorcannon: { dmg: 24, blast: 3.0, rain: 3, sig: 'Meteorschauer' },
-    voidlauncher: { vortex: 1.0, sig: 'Schwarzes Loch' },
+    voidlauncher: { vortex: 1.6, dmg: 26, kb: 22, blast: 4.2, sig: 'Schwarzes Loch: Sog, dann Mega-Explosion' },
   };
   GUNS.forEach((d) => { Object.assign(d, TUNE[d.id] || {}); d.feel = FEEL[d.id] || {}; d.snd = 'g_' + d.id; });
   // Mini-Geschosse für Splittergranate und Meteorschauer
@@ -1937,6 +1972,31 @@ body.in-lobby #lb-bg{display:block}
     if (pr.w.kind === 'gun') { it.ammo = pr.ammo; it.reserve = pr.reserve; }
     g.items.push(it);
   }
+  // Bots kämpfen nach denselben Regeln wie Menschen: statt Tritt wird ein Power-Schlag sichtbar aufgeladen, leere Waffen werden geworfen
+  function botRules(f, inp, dt) {
+    const g = f.g, o = Object.assign({}, inp, { kick: false });
+    if (f.stun > 0 || !f.alive) { f.aiCh = 0; f.mcharge = 0; return o; }
+    if (inp.kick && !f.att && f.cd <= 0 && !f.aiCh && !(f.gun && f.active === 'gun')) {   // Tritt-Wunsch → Power-Schlag laden
+      const lvl = { noob: 0.35, easy: 0.5, medium: 0.65, hard: 0.8 }[g.cfg.difficulty] || 0.6;
+      f.aiCh = M.clamp(lvl + rand(-0.2, 0.2), 0.25, 1); f.mcharge = 0.001;
+    }
+    if (f.aiCh) {
+      o.punch = false; f.mcharge = Math.min(1, f.mcharge + dt / 0.8);
+      const fr = W.frame(f), hd = M.add(fr.neck, toW(fr, [0.15, -0.25, 0.35]));
+      if (Math.random() < 0.4 + f.mcharge * 0.5) { const a = rand(0, 6.28), r0 = 0.35 + f.mcharge * 0.45; g.part([hd[0] + Math.cos(a) * r0, hd[1] + rand(-0.3, 0.3), hd[2] + Math.sin(a) * r0], [-Math.cos(a) * r0 * 4, rand(-0.3, 0.6), -Math.sin(a) * r0 * 4], f.col.map((c) => Math.min(1, c + 0.35)), 0.05 + f.mcharge * 0.07, 0.2, 0, 0.9); }
+      let bd = 1e9; for (const e of enemies(g, f)) bd = Math.min(bd, Math.hypot(e.p[0] - f.p[0], e.p[2] - f.p[2]));
+      if (f.mcharge >= f.aiCh || bd < 1.1) { const tg = aimAssist(f, 3, 1.6); if (tg) f.yaw = Math.atan2(tg.p[0] - f.p[0], tg.p[2] - f.p[2]); powerAttack(f, f.mcharge); f.aiCh = 0; f.mcharge = 0; }
+      else if (bd > 4.5) { f.aiCh = 0; f.mcharge = 0; }   // Gegner weg → abbrechen
+    }
+    // Werfen: leere Schusswaffe, oder ab und zu die Nahkampfwaffe aus mittlerer Entfernung
+    if ((f._thrT = (f._thrT || 0) - dt) <= 0 && (f.gun || f.melee)) {
+      f._thrT = 0.5;
+      const tg = aimAssist(f, 11, 0.5), d = tg ? Math.hypot(tg.p[0] - f.p[0], tg.p[2] - f.p[2]) : 99;
+      const empty = f.gun && f.gun.ammo <= 0 && f.gun.reserve <= 0;
+      if (tg && d > 2.5 && (empty || (!f.gun && f.melee && Math.random() < 0.06))) { if (empty) f.active = 'gun'; throwWeapon(f); }
+    }
+    return o;
+  }
   W.control = function (f, inp, dt) {
     const g = f.g;
     // Ein Knopf für alles: nah → Nahkampf (Faust/Nahkampfwaffe), weit → schießen
@@ -1949,6 +2009,7 @@ body.in-lobby #lb-bg{display:block}
       if (inp.aimFire || inp.shoot) inp = Object.assign({}, inp, { shoot: true, attack: false });
     }
     if (f.human) inp = unified(f, inp, dt);   // Menschen: eine Angriffstaste, Aufladen, Werfen
+    else if (f.ai) inp = botRules(f, inp, dt);   // Bots: dieselben Regeln (kein Tritt, Power-Schlag laden, Waffe werfen)
     if (inp.attack) {
       let bd = 1e9, best = null;
       for (const o of enemies(g, f)) { const d = Math.hypot(o.p[0] - f.p[0], o.p[2] - f.p[2]); if (d < bd) { bd = d; best = o; } }
@@ -2267,11 +2328,20 @@ body.in-lobby #lb-bg{display:block}
         for (const o of g.fighters) {
           if (!o.alive) continue;
           const dv = M.sub(vx.p, o.center()), dist = M.len(dv); if (dist > vx.r || dist < 0.05) continue;
-          const k = (1 - dist / vx.r) * 34 * dt * (o === vx.owner ? 0.5 : 1);
-          o.v[0] += dv[0] / dist * k; o.v[2] += dv[2] / dist * k; o.v[1] += Math.max(0, dv[1] / dist) * k * 0.6;
+          const prog = 1 - vx.t / vx.max, k = (0.35 + 0.65 * (1 - dist / vx.r)) * (30 + 85 * prog * prog) * dt * (o === vx.owner ? 0.5 : 1);   // Sog wird immer stärker
+          o.v[0] += dv[0] / dist * k; o.v[2] += dv[2] / dist * k; o.v[1] += Math.max(0, dv[1] / dist) * k * 0.6 + (dist < 2 ? 6 * dt : 0); o.pullT = 0.1;
+          if (dist < 1.6) { o.v[0] *= 0.9; o.v[2] *= 0.9; }   // im Kern gefangen
         }
-        for (let i = 0; i < 3; i++) { const a = rand(0, 6.28), rr = rand(1.5, vx.r); g.part([vx.p[0] + Math.cos(a) * rr, vx.p[1] + rand(-0.6, 1), vx.p[2] + Math.sin(a) * rr], [-Math.cos(a) * rr * 3 - Math.sin(a) * 4, 0, -Math.sin(a) * rr * 3 + Math.cos(a) * 4], [0.6, 0.25, 1], rand(0.08, 0.16), 0.3, 0, 0.9); }
-        if (vx.t <= 0) { explode(g, vx.p, vx.d.blast, vx.d.dmg, vx.d.kb, vx.owner, 'void'); g.hitstop = Math.max(g.hitstop, 0.06); }
+        vx.hum = (vx.hum || 0) - dt; if (vx.hum <= 0) { vx.hum = 0.25; g.sound('g_voidhum|' + (1 - vx.t / vx.max).toFixed(2)); }
+        for (let i = 0; i < 3 + Math.round(6 * (1 - vx.t / vx.max)); i++) { const a = rand(0, 6.28), rr = rand(1.5, vx.r); g.part([vx.p[0] + Math.cos(a) * rr, vx.p[1] + rand(-0.6, 1), vx.p[2] + Math.sin(a) * rr], [-Math.cos(a) * rr * 3 - Math.sin(a) * 4, 0, -Math.sin(a) * rr * 3 + Math.cos(a) * 4], [0.6, 0.25, 1], rand(0.08, 0.16), 0.3, 0, 0.9); }
+        if (vx.t <= 0) {   // Implosion → extreme Explosion
+          explode(g, vx.p, vx.d.blast, vx.d.dmg, vx.d.kb, vx.owner, 'void');
+          for (const o of g.fighters) { if (!o.alive) continue; const dv = M.sub(o.center(), vx.p), dd = M.len(dv); if (dd < vx.d.blast + 0.6) { const k = 1 - dd / (vx.d.blast + 0.6); o.v[1] += 8 + 10 * k; o.v[0] += (dv[0] / (dd || 1)) * 10 * k; o.v[2] += (dv[2] / (dd || 1)) * 10 * k; } }
+          for (let i = 0; i < 90; i++) { const dd = M.norm([rand(-1, 1), rand(-0.3, 1), rand(-1, 1)]); g.part(vx.p, M.mul(dd, rand(6, 20)), Math.random() < 0.3 ? [1, 1, 1] : [0.7, 0.3, 1], rand(0.15, 0.45), rand(0.4, 1), 4, 0.92); }
+          g.waves.push({ p: vx.p.slice(), col: [0.75, 0.35, 1], r: 0, max: vx.d.blast * 2, life: 0.55, t: 0 });
+          if (g.X) g.X.flashes.push({ p: vx.p.slice(), r: vx.d.blast * 1.4, life: 0.25, max: 0.25, col: [0.8, 0.5, 1] });
+          g.shake(0.9); g.hitstop = Math.max(g.hitstop, 0.08); g.slowmoT = Math.max(g.slowmoT || 0, 0.25); g.sound('g_voidboom');
+        }
       }
       g.vortex = g.vortex.filter((vx) => vx.t > 0);
     }
@@ -2305,7 +2375,7 @@ body.in-lobby #lb-bg{display:block}
     if (hit.box && hit.box.dhp && d.blast && S3.X) S3.X.projBox(g, pr, hit.box, q);
     if (d.blast) {
       if (d.vortex) {   // Schwarzes Loch: erst ansaugen, dann Implosion
-        (g.vortex || (g.vortex = [])).push({ p: [q[0], q[1] + 0.3, q[2]], t: d.vortex, max: d.vortex, r: 4.6, owner: pr.owner, d });
+        (g.vortex || (g.vortex = [])).push({ p: [q[0], q[1] + 0.3, q[2]], t: d.vortex, max: d.vortex, r: 6, owner: pr.owner, d });
         g.sound('vortex'); g.shake(0.15); return;
       }
       explode(g, q, d.blast, d.dmg, d.kb, pr.owner, k, null, hit.o);
@@ -2492,7 +2562,7 @@ body.in-lobby #lb-bg{display:block}
     if (g.trails) for (const tr of g.trails) { const a = tr.life / tr.max; R.draw('cyl', M.segment(tr.a, tr.b, tr.w * (0.4 + a)), tr.col, { alpha: 0.65 * a, emis: tr.col, noShadow: true }); }
     // Schwarze Löcher
     if (g.vortex) for (const vx of g.vortex) {
-      const k = 1 - vx.t / vx.max, sz = 0.5 + k * 0.7, pu = 0.5 + 0.5 * Math.sin(t * 25);
+      const k = 1 - vx.t / vx.max, sz = 0.5 + k * 1.3, pu = 0.5 + 0.5 * Math.sin(t * (20 + 30 * k));
       R.draw('sphere', M.trs(vx.p, 0, [sz, sz, sz]), [0.03, 0, 0.06], { emis: [0.05, 0, 0.1], noShadow: true });
       R.draw('sphere', M.trs(vx.p, 0, [sz * 1.6, sz * 1.6, sz * 1.6]), [0.6, 0.25, 1], { alpha: 0.22 + 0.1 * pu, emis: [0.6, 0.2, 1], noShadow: true });
       R.draw('cyl', M.trs([vx.p[0], vx.p[1] - 0.25, vx.p[2]], t * 4, [vx.r * 2 * (1 - k * 0.3), 0.03, vx.r * 2 * (1 - k * 0.3)]), [0.5, 0.2, 0.9], { alpha: 0.18, emis: [0.4, 0.15, 0.8], noShadow: true });
@@ -2746,6 +2816,27 @@ body.in-lobby #lb-bg{display:block}
       ],
       barrels: [[-3.8, 1.5, -2.6], [6.5, 0, 5.6], [-6.2, 0, -5.8]], energy: [], mines: 2,
       events: ['pillarcollapse', 'boulders', 'traps', 'movingstones'],
+    },
+    'Schrottwerk': {   // viel Deckung, die nach und nach zerfällt
+      mark: [],
+      add: [
+        { c: [-5, 0.55, -1.8], s: [2.6, 1.1, 0.5], col: '#9a968c', top: '#aaa69c', hp: 140, mat: 'stone', label: 'Betonsperre' },
+        { c: [5, 0.55, 1.8], s: [2.6, 1.1, 0.5], col: '#9a968c', top: '#aaa69c', hp: 140, mat: 'stone', label: 'Betonsperre' },
+        { c: [-2.6, 0.55, 3.6], s: [0.5, 1.1, 2.4], col: '#9a968c', top: '#aaa69c', hp: 140, mat: 'stone', label: 'Betonsperre' },
+        { c: [2.6, 0.55, -3.6], s: [0.5, 1.1, 2.4], col: '#9a968c', top: '#aaa69c', hp: 140, mat: 'stone', label: 'Betonsperre' },
+        { c: [-1.3, 0.65, -4.8], s: [1.3, 1.3, 1.3], col: '#9a6a3a', hp: 55, mat: 'wood', crate: true, label: 'Deckungskiste' },
+        { c: [1.3, 0.65, 4.8], s: [1.3, 1.3, 1.3], col: '#9a6a3a', hp: 55, mat: 'wood', crate: true, label: 'Deckungskiste' },
+        { c: [6.6, 0.65, -0.6], s: [1.3, 1.3, 1.3], col: '#9a6a3a', hp: 55, mat: 'wood', crate: true, label: 'Deckungskiste' },
+        { c: [-6.6, 0.65, 0.6], s: [1.3, 1.3, 1.3], col: '#9a6a3a', hp: 55, mat: 'wood', crate: true, label: 'Deckungskiste' },
+        { c: [-5.6, 0.65, 5.2], s: [1.3, 1.3, 1.3], col: '#9a6a3a', hp: 55, mat: 'wood', crate: true, label: 'Deckungskiste' },
+        { c: [5.6, 0.65, -5.2], s: [1.3, 1.3, 1.3], col: '#9a6a3a', hp: 55, mat: 'wood', crate: true, label: 'Deckungskiste' },
+        { c: [-3.4, 1.0, 0.9], s: [0.14, 2, 2], col: '#9fe8ff', hp: 12, mat: 'glass', label: 'Glasscheibe' },
+        { c: [3.4, 1.0, -0.9], s: [0.14, 2, 2], col: '#9fe8ff', hp: 12, mat: 'glass', label: 'Glasscheibe' },
+        { c: [0, 2.85, 1.2], s: [2.6, 0.5, 0.12], col: '#8a8f9e', hp: 30, mat: 'metal', label: 'Geländer' },
+        { c: [0, 2.85, -1.2], s: [2.6, 0.5, 0.12], col: '#8a8f9e', hp: 30, mat: 'metal', label: 'Geländer' },
+      ],
+      barrels: [[-3.9, 0, -4.9], [3.9, 0, 4.9], [-7, 2.2, -4.2], [7, 2.2, 4.2], [0, 0, 2.3], [0, 0, -2.3]], energy: [[-9.3, 2.2, 1.6], [9.3, 2.2, -1.6]], mines: 2,
+      events: ['blackout', 'electric', 'lightning'],
     },
   };
   X.EXTRA = EXTRA;
@@ -3926,6 +4017,10 @@ body.in-lobby #lb-bg{display:block}
       kick: P('x.....x...x.....'), snare: P('....x.......x...'), hat: P('..x...x...x...xo'),
       bass: [0, null, null, 0, null, null, 0, null, null, 0, null, null, 4, null, 3, null], bassWave: 'sine', sub: true,
       pad: 'triangle', padVol: 0.05, arp: [0, 4, 7, 12, 7, 4, 0, 4, 7, 12, 14, 12, 7, 4, 7, 12], arpWave: 'square', arpOct: 64, arpVol: 0.028, delay: 0.45, lead: 'sine', leadVol: 0.04, leadDensity: 0.12, leadOct: 81 },
+    'Schrottwerk': { bpm: 132, root: 38, scale: 'phrygian', prog: [0, 1, 0, 6],
+      kick: P('x...x...x...x.x.'), snare: P('....x.......x..x'), hat: P('x.x.x.x.x.x.x.xo'),
+      bass: [0, 0, null, 0, null, 0, 1, null, 0, 0, null, 0, null, 6, null, 7], bassWave: 'sawtooth',
+      pad: 'sawtooth', padVol: 0.03, arp: [0, 7, 12, 7, 0, 7, 13, 7, 0, 7, 12, 7, 0, 5, 7, 12], arpWave: 'square', arpOct: 62, arpVol: 0.026, delay: 0.25, lead: 'square', leadVol: 0.025, leadDensity: 0.18, leadOct: 74 },
     'Dschungeltempel': { bpm: 112, root: 48, scale: 'pentaMaj', prog: [0, 3, 4, 2],
       kick: P('x.....x...x.....'), snare: P('........x.......'), hat: P('xoxxxoxxxoxxxoxx'), bongo: P('..x..x.x..x..xx.'),
       bass: [0, null, null, 0, null, 2, null, null, 0, null, null, 0, null, 3, null, null], bassWave: 'triangle',
@@ -4275,7 +4370,7 @@ body.in-lobby #lb-bg{display:block}
         <button data-a="multi">Mehrspieler (2–4 an einem Gerät)</button>
         <button data-a="stats">📊 Statistiken &amp; Erfolge</button>
         <div class="menu row"><button data-a="controls">Steuerung</button><button data-a="music" class="mus">🎵 Musik: An</button></div></div>
-        <p class="hint">6 Arenen · 30 Waffen vom Himmel · Explosionen · Versorgungskisten · Spezialfähigkeiten</p></div>`);
+        <p class="hint">7 Arenen · 30 Waffen vom Himmel · Explosionen · Versorgungskisten · Spezialfähigkeiten</p></div>`);
       mk('setup', '<div class="panel"><h2 id="setup-title">Einrichtung</h2><div id="setup-body"></div><div class="menu row"><button class="sec" data-a="back">Zurück</button><button class="pri" data-a="start">Los geht\'s!</button></div></div>');
       mk('controls', `<div class="panel wide ctl-panel"><h2>Steuerung</h2><div class="ctl-scroll"><table class="keys ctl">
         <tr><th></th><th class="c0">Spieler 1</th><th class="c1">Spieler 2</th><th class="c2">Gamepad</th><th class="c3">Handy / Tablet</th></tr>
@@ -6263,7 +6358,7 @@ body.in-lobby #lb-bg{display:block}
     { id: 'online', name: 'Online mit Freunden', col: '#1e88e5', icon: 'globe', txt: 'Raum erstellen, Code schicken, gemeinsam spielen.', pl: 'Raum-Code, bis 4' },
     { id: 'sandbox', name: 'Testgelände', col: '#ab47bc', icon: 'dummy', txt: 'Alle Waffen an Dummys ausprobieren, die immer wieder aufstehen.', pl: 'Entwickler', dev: true },
   ];
-  const ARENA_COL = ['#7ec8ff', '#ff7043', '#bfe6fa', '#6a5acd', '#9aa6ff', '#7bc96f'];
+  const ARENA_COL = ['#7ec8ff', '#ff7043', '#bfe6fa', '#6a5acd', '#9aa6ff', '#7bc96f', '#ffa040'];
   const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } } };
   const userId = () => (S3.Accounts && S3.Accounts.cur) || 'guest';
 
