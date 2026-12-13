@@ -7505,4 +7505,949 @@ body.in-lobby #lb-bg{display:block}
   });
 })();
 </script>
+<script>
+/* tutorial.js – Tutorial für neue Spieler mit Dosi, der sprechenden Sprühdose.
+   Teil 1: Probe-Match auf dem Übungsplatz (Grundlagen an einer Trainingspuppe)
+   Teil 2: nur die Spezialwaffen
+   Teil 3: Lobby-Rundgang (Startgeld, Shop, Mein Stickman, Aufgaben, Modi, Fähigkeit)
+   Startet nach "Neues Konto erstellen" oder "Ohne Konto spielen", solange es auf dem Profil nicht abgeschlossen ist. */
+(function () {
+  'use strict';
+  const S3 = window.S3, M = S3.M;
+  const ABORT = { abort: true };
+  const now = () => performance.now();
+  const ic = (n) => S3.icon(n);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const T = (S3.Tutorial = { on: false, ctx: null, part: 0, ev: {}, aborted: false });
+
+  // ================================================================ Speicher (pro Profil)
+  const Acc = () => S3.Accounts;
+  const key = () => { const A = Acc(); return A && A.cur ? A.nsKey(A.cur, 'tutorial') : 'sb3d_tutorial'; };
+  T.load = () => { try { return Object.assign({ done: false, skipped: false, part: 0, coins: false, tag: false }, JSON.parse(localStorage.getItem(key()) || '{}')); } catch (e) { return { done: false, part: 0 }; } };
+  T.save = (s) => { try { localStorage.setItem(key(), JSON.stringify(s)); } catch (e) { /* voll */ } };
+  T.set = (k, v) => { const s = T.load(); s[k] = v; T.save(s); };
+  const playerName = () => { const A = Acc(); return A && A.cur && A.cur !== 'guest' && A.name() ? A.name() : 'Neuling'; };
+
+  // ================================================================ Gerät und Tastennamen
+  const dev = () => (S3.UI && S3.UI.isTouch ? 'touch' : (navigator.getGamepads && [...navigator.getGamepads()].some((p) => p && p.connected) ? 'pad' : 'key'));
+  const KEYS = {
+    move: { touch: 'dem Joystick links', key: 'W A S D', pad: 'dem linken Stick' },
+    jump: { touch: 'Sprung', key: 'Leertaste', pad: 'A' },
+    attack: { touch: 'Angriff', key: 'F', pad: 'X' },
+    ability: { touch: 'Dash', key: 'Shift', pad: 'LT' },
+    throw: { touch: 'Werfen', key: 'Q', pad: 'Y' },
+  };
+  const K = (n) => KEYS[n][dev()];
+  const btn = (n) => (S3.UI && S3.UI.touchEl && dev() === 'touch' ? S3.UI.touchEl.querySelector(`[data-t=${n}]`) : null);
+
+  // ================================================================ Dosi (SVG-Figur)
+  const SVG = `<svg class="dz" viewBox="0 0 110 150" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="dzRed" x1="0" x2="1"><stop offset="0" stop-color="#ff6b5e"/><stop offset=".45" stop-color="#e53935"/><stop offset="1" stop-color="#9c1f1c"/></linearGradient></defs>
+  <g class="dz-cloud"><circle cx="20" cy="112" r="14"/><circle cx="32" cy="124" r="11"/><circle cx="12" cy="128" r="9"/></g>
+  <g class="dz-all">
+    <g class="dz-legs" stroke="#111" stroke-width="4" stroke-linecap="round"><path d="M46 128l-3 12"/><path d="M64 128l3 12"/>
+      <path d="M33 142h14a4 4 0 0 1 0 6H35a4 4 0 0 1-2-6z" fill="#e53935" stroke-width="2.5"/><path d="M63 142h14a4 4 0 0 1 2 6H65a4 4 0 0 1-2-6z" fill="#e53935" stroke-width="2.5"/></g>
+    <g class="dz-armL"><path d="M31 72L13 86" stroke="#111" stroke-width="4" stroke-linecap="round"/><circle cx="12" cy="87" r="5.5" fill="#fff" stroke="#111" stroke-width="2.5"/></g>
+    <g class="dz-body">
+      <rect x="29" y="40" width="52" height="92" rx="11" fill="url(#dzRed)" stroke="#111" stroke-width="3"/>
+      <rect class="dz-band" x="30.5" y="50" width="49" height="40" fill="#f6f6f6"/>
+      <path d="M30.5 50h49M30.5 90h49" stroke="#111" stroke-width="2"/>
+      <rect x="35" y="44" width="5" height="82" rx="2.5" fill="#fff" opacity=".35"/>
+      <text x="56" y="120" font-family="Bangers,Impact,sans-serif" font-size="24" fill="#fff" stroke="#111" stroke-width="1.2" text-anchor="middle" transform="rotate(-10 56 112)">D</text>
+      <g class="dz-eyes"><g class="dz-eye"><ellipse cx="45" cy="64" rx="8" ry="10" fill="#fff" stroke="#111" stroke-width="2.2"/><ellipse cx="65" cy="64" rx="8" ry="10" fill="#fff" stroke="#111" stroke-width="2.2"/>
+        <g class="dz-pup"><circle cx="45" cy="66" r="4.2" fill="#111"/><circle cx="65" cy="66" r="4.2" fill="#111"/><circle cx="46.5" cy="64.5" r="1.4" fill="#fff"/><circle cx="66.5" cy="64.5" r="1.4" fill="#fff"/></g></g></g>
+      <g class="dz-happy" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"><path d="M38 67l7-7 7 7"/><path d="M58 67l7-7 7 7"/></g>
+      <g class="dz-brows" stroke="#111" stroke-width="3.6" stroke-linecap="round"><path class="dz-bl" d="M37 51l15 2"/><path class="dz-br" d="M58 53l15-2"/></g>
+      <ellipse class="dz-tongue" cx="55" cy="85" rx="4.5" ry="2.4" fill="#e2455a"/>
+      <path class="dz-mouth" d="M48 81q7 3 14 0" stroke="#111" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    </g>
+    <g class="dz-cap"><rect x="37" y="23" width="36" height="18" rx="7" fill="#1b1b1b" stroke="#111" stroke-width="2"/><rect x="60" y="35" width="26" height="6" rx="3" fill="#1b1b1b"/><circle cx="44" cy="31" r="2.2" fill="#666"/>
+      <g class="dz-steam" fill="#e7e7e7"><circle cx="40" cy="16" r="4"/><circle cx="52" cy="11" r="5"/><circle cx="64" cy="15" r="4"/></g></g>
+    <g class="dz-armR"><path d="M79 72L97 86" stroke="#111" stroke-width="4" stroke-linecap="round"/><circle cx="98" cy="87" r="5.5" fill="#fff" stroke="#111" stroke-width="2.5"/></g>
+    <text class="dz-bang" x="86" y="22" font-family="Bangers,Impact,sans-serif" font-size="26" fill="#ffd54a" stroke="#111" stroke-width="1.5">!</text>
+  </g></svg>`;
+  // Mundformen (Pfad, gefüllt?, Zunge?)
+  const MOUTH = {
+    zu: ['M48 81q7 3 14 0', false, false],
+    halb: ['M49 78q6-2 12 0q-1 7-6 7t-6-7z', true, false],
+    offen: ['M47 76q8-3 16 0q-1 13-8 13t-8-13z', true, true],
+    breit: ['M45 78q10-2 20 0q-3 6-10 6t-10-6z', true, false],
+  };
+  const mouthFor = (ch) => { const c = ch.toLowerCase(); if ('aouäöü'.includes(c)) return 'offen'; if ('ei'.includes(c)) return 'breit'; if ('mbp'.includes(c)) return 'zu'; if (/[a-zß]/.test(c)) return 'halb'; return 'zu'; };
+  const PRAISE = ['Sauber!', 'Stark!', 'Genau so!', 'Du bist ein Naturtalent!', 'Läuft bei dir!', 'Nice!'];
+  let lastPraise = -1;
+  const praise = () => { let i; do { i = Math.floor(Math.random() * PRAISE.length); } while (i === lastPraise); lastPraise = i; return PRAISE[i]; };
+
+  const D = (S3.Dosi = { el: null, target: null, waiting: null, typing: null });
+  function mount() {
+    if (D.el) return;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const el = document.createElement('div'); el.id = 'dosi';
+    el.innerHTML = `<div class="dz-fig">${SVG}<i class="dz-crate"></i></div>
+      <div class="dz-bub"><span class="dz-txt"></span><div class="dz-btns"></div><i class="dz-next"></i></div>`;
+    document.body.appendChild(el); D.el = el; D.fig = el.querySelector('.dz-fig'); D.bub = el.querySelector('.dz-bub'); D.txt = el.querySelector('.dz-txt'); D.btns = el.querySelector('.dz-btns');
+    D.svg = el.querySelector('svg'); D.mouth = el.querySelector('.dz-mouth'); D.pup = el.querySelector('.dz-pup');
+    const fx = document.createElement('div'); fx.id = 'dz-fx'; document.body.appendChild(fx); D.fx = fx;
+    const ar = document.createElement('div'); ar.id = 'dz-arrow'; ar.innerHTML = '<i></i>'; document.body.appendChild(ar); D.arrow = ar;
+    const rg = document.createElement('div'); rg.id = 'dz-ring'; document.body.appendChild(rg); D.ring = rg;
+    const sp = document.createElement('div'); sp.id = 'dz-spot'; document.body.appendChild(sp); D.spotEl = sp;
+    D.blk = ['t', 'b', 'l', 'r'].map((s) => { const b = document.createElement('div'); b.className = 'dz-blk'; b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); }, true); b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }, true); document.body.appendChild(b); return b; });
+    const skip = document.createElement('button'); skip.id = 'dz-skip'; skip.textContent = 'Überspringen'; document.body.appendChild(skip); D.skipBtn = skip;
+    const prog = document.createElement('div'); prog.id = 'dz-prog'; document.body.appendChild(prog); D.prog = prog;
+    skip.addEventListener('click', (e) => { e.stopPropagation(); T.askSkip(); });
+    D.bub.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+    D.bub.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('.dz-btns button')) return; D.tap(); });
+    D.fig.addEventListener('click', (e) => { e.stopPropagation(); D.tap(); });
+    window.addEventListener('keydown', (e) => { if (!T.on || !D.el.classList.contains('on')) return; if (e.key === 'Enter' && (D.typing || D.waiting)) { e.preventDefault(); e.stopPropagation(); D.tap(); } }, true);
+    // Blinzeln
+    const blink = () => { if (D.el) { D.el.classList.add('blink'); setTimeout(() => D.el.classList.remove('blink'), 120); } setTimeout(blink, rnd(2000, 5000)); };
+    setTimeout(blink, 2500);
+    requestAnimationFrame(loop);
+  }
+  D.show = function (on) { mount(); D.el.classList.toggle('on', on !== false); };
+  D.mood = function (cls, ms) { const e = D.el; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); clearTimeout(D['_' + cls]); D['_' + cls] = setTimeout(() => e.classList.remove(cls), ms); };
+  D.setMouth = function (k) { const m = MOUTH[k]; D.mouth.setAttribute('d', m[0]); D.mouth.setAttribute('fill', m[1] ? '#111' : 'none'); D.el.classList.toggle('tongue', m[2]); };
+  // Stimme: Comic-Brabbeln, ein Ton pro Silbe
+  function beep(rise, loud, k) {
+    const A = S3.Audio; if (!A || !A.ctx || A.muted) return;
+    const f = rise ? 470 + k * 40 : rnd(420, 620);
+    try { A.tone(f, f * (rise ? 1.12 : 0.94), 0.06, 'square', loud ? 0.05 : 0.032); } catch (e) { /* ignore */ }
+  }
+  /** Text sprechen. Liefert ein Promise, das nach dem Tippen (oder automatisch) weitergeht. opts: { wait: true|false|ms, small, btns } */
+  D.say = function (text, opts) {
+    opts = opts || {};
+    D.show(); D.bub.classList.toggle('small', !!opts.small); D.bub.classList.remove('done');
+    D.btns.innerHTML = ''; D.el.classList.add('talk'); D.bub.classList.add('on');
+    if (D.typing) D.typing.finish(true);
+    const parts = String(text).split('|');
+    return parts.reduce((p, part, i) => p.then(() => typeOne(part, i === parts.length - 1 ? opts : Object.assign({}, opts, { btns: null, wait: opts.wait === false ? 900 : opts.wait }))), Promise.resolve());
+  };
+  function typeOne(text, opts) {
+    return new Promise((resolve, reject) => {
+      if (T.aborted) { reject(ABORT); return; }
+      D.txt.textContent = ''; D.bub.classList.remove('done');
+      const q = text.trim().endsWith('?'), bang = text.includes('!');
+      let i = 0, tm = 0, prevV = false;
+      const step = () => {
+        if (T.aborted) { fin(); return; }
+        if (i >= text.length) { fin(); return; }
+        const ch = text[i++]; D.txt.textContent += ch;
+        D.setMouth(mouthFor(ch));
+        const v = /[aeiouäöüy]/i.test(ch);
+        if (v && !prevV) beep(q && i > text.length - 7, bang, text.length - i);
+        prevV = v;
+        D.svg.style.setProperty('--wob', (Math.random() * 2 - 1).toFixed(2) + 'px');
+        if (ch === '!') D.mood('brow-up', 400); if (ch === '?') D.mood('brow-q', 600);
+        tm = setTimeout(step, /[.!?,:]/.test(ch) ? 250 : 35);
+      };
+      const fin = (silent) => {
+        clearTimeout(tm); D.txt.textContent = text; D.setMouth('zu'); D.el.classList.remove('talk'); D.typing = null;
+        if (silent) { resolve(); return; }
+        if (opts.btns) { D.btns.innerHTML = opts.btns.map((b, k) => `<button class="${b.cls || ''}" data-k="${k}">${b.t}</button>`).join(''); D.btns.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); D.waiting = null; resolve(opts.btns[+b.dataset.k].v); })); return; }
+        if (opts.wait === false) { resolve(); return; }
+        D.bub.classList.add('done');
+        const auto = typeof opts.wait === 'number' ? opts.wait : null;
+        let at = 0;
+        D.waiting = () => { clearTimeout(at); D.waiting = null; D.bub.classList.remove('done'); resolve(); };
+        if (auto) at = setTimeout(() => D.waiting && D.waiting(), auto);
+        T.onAbort(() => { clearTimeout(at); D.waiting = null; reject(ABORT); });
+      };
+      D.typing = { finish: fin };
+      D.el.classList.add('talk');
+      step();
+    });
+  }
+  D.tap = function () { if (D.typing) D.typing.finish(); else if (D.waiting) D.waiting(); };
+  D.task = function (text, hint) { D.show(); D.btns.innerHTML = ''; D.bub.classList.add('on', 'small'); D.bub.classList.toggle('hint', !!hint); D.bub.classList.remove('done'); D.txt.textContent = text; D.setMouth('zu'); };
+  D.point = function (t, strong) { D.target = t; D.strong = !!strong; };
+  D.unpoint = function () { D.target = null; };
+  D.cheer = function () {
+    D.mood('cheer', 900); burst(D.capPos(), 16, 120);
+    const A = S3.Audio; if (A && A.ctx && !A.muted) { A.tone(660, 660, 0.1, 'triangle', 0.08); setTimeout(() => A.tone(990, 990, 0.14, 'triangle', 0.08), 110); }
+    if (navigator.vibrate && dev() === 'touch') { try { navigator.vibrate(18); } catch (e) { /* ignore */ } }
+  };
+  D.wow = function () { D.mood('wow', 1100); };
+  D.warn = function () { D.mood('warn', 1300); };
+  D.capPos = function () { const r = D.fig.getBoundingClientRect(); return [r.left + r.width * 0.5, r.top + r.height * 0.2]; };
+  D.enter = function () {
+    D.show(); D.el.classList.remove('gone');
+    D.fig.animate([{ transform: 'translateY(160%) rotate(-360deg)' }, { transform: 'translateY(-12%) rotate(-20deg)', offset: 0.7 }, { transform: 'translateY(0) rotate(0)' }], { duration: 750, easing: 'ease-out' });
+  };
+  D.leave = function () {
+    burst(D.capPos(), 24, 160, true);
+    return new Promise((res) => { D.bub.classList.remove('on'); D.el.classList.add('gone'); setTimeout(() => { D.show(false); D.el.classList.remove('gone'); res(); }, 550); });
+  };
+  /** Farbkleckse sprühen (Bildschirm-Koordinaten) */
+  function burst(at, n, dist, cloud) {
+    const cols = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#ff5fa2', '#ffffff'];
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement('i'), a = rnd(-Math.PI, 0.3), d = rnd(dist * 0.4, dist), s = rnd(8, cloud ? 34 : 18);
+      b.style.cssText = `left:${at[0]}px;top:${at[1]}px;width:${s}px;height:${s}px;background:${cols[i % cols.length]}`;
+      D.fx.appendChild(b);
+      b.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(1)`, opacity: 0 }], { duration: rnd(600, 1000), easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => b.remove();
+    }
+  }
+  T.burst = burst;
+
+  // ---------------------------------------------------------------- Zeigen, Position, Spotlight (jedes Bild)
+  function targetRect(t) {
+    if (!t) return null;
+    if (t.el || t instanceof Element) { const e = t.el || t; if (!e.isConnected || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const r = e.getBoundingClientRect(); if (!r.width) return null; return r; }
+    if (t.p) {
+      const g = S3.game, p = typeof t.p === 'function' ? t.p() : t.p; if (!g || !g.R || !g.R.vp || !p) return null;
+      const s = M.project(g.R.vp, p); if (!s.vis) return null;
+      const x = s.x * innerWidth, y = s.y * innerHeight, r = t.r || 34;
+      return { left: x - r, top: y - r, width: r * 2, height: r * 2, right: x + r, bottom: y + r };
+    }
+    return null;
+  }
+  function place() {
+    const e = D.el, port = innerHeight > innerWidth, small = Math.min(innerWidth, innerHeight) < 430;
+    e.classList.toggle('port', port); e.classList.toggle('small', small);
+    e.dataset.ctx = T.ctx || '';
+    // im Spiel: nicht vor dem Gegner stehen
+    if (T.ctx === 'game' && T.puppet && T.puppet.alive) {
+      const r = targetRect({ p: () => T.puppet.center(), r: 30 }), fr = D.fig.getBoundingClientRect();
+      if (r && r.right > fr.left - 20 && r.left < fr.right + 20 && r.bottom > fr.top && r.top < fr.bottom) { if (now() - (D.sideT || 0) > 1500) { D.side = !D.side; D.sideT = now(); } }
+    }
+    e.classList.toggle('alt', !!D.side && T.ctx === 'game');
+  }
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!D.el || !D.el.classList.contains('on')) { if (D.arrow) { D.arrow.style.display = 'none'; D.ring.style.display = 'none'; } return; }
+    place();
+    document.body.classList.toggle('tut-game', T.ctx === 'game');
+    if (T.ctx === 'game' && T.puppet) { try { const c = S3.UI.hud && S3.UI.hud.children[1], b = c && c.querySelector('b'); if (b && b.firstChild && b.firstChild.textContent !== 'Trainingspuppe') { b.firstChild.textContent = 'Trainingspuppe'; c.style.setProperty('--c', '#9ea3ad'); } } catch (e) { /* ignore */ } }
+    const tt = typeof D.target === 'function' ? D.target() : D.target;
+    const r = targetRect(tt), fr = D.fig.getBoundingClientRect();
+    const fc = [fr.left + fr.width / 2, fr.top + fr.height * 0.45];
+    if (r) {
+      const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, rad = Math.max(r.width, r.height) / 2 + 10;
+      D.ring.style.display = 'block'; D.ring.style.left = cx + 'px'; D.ring.style.top = cy + 'px'; D.ring.style.width = D.ring.style.height = rad * 2 + 'px';
+      D.ring.classList.toggle('strong', D.strong);
+      // Pfeil: von Dosi aus zum Ziel, kurz davor
+      const ang = Math.atan2(cy - fc[1], cx - fc[0]), ax = cx - Math.cos(ang) * (rad + 26), ay = cy - Math.sin(ang) * (rad + 26);
+      D.arrow.style.display = 'block'; D.arrow.style.left = ax + 'px'; D.arrow.style.top = ay + 'px'; D.arrow.style.setProperty('--a', ang + 'rad');
+      // Arm und Augen
+      const right = cx > fc[0], deg = ang * 180 / Math.PI;
+      D.el.classList.add('pointing'); D.el.classList.toggle('pr', right);
+      D.svg.style.setProperty('--arm', (right ? deg - 38 : deg - 142) + 'deg');
+      D.pup.style.transform = `translate(${Math.cos(ang) * 2.6}px, ${Math.sin(ang) * 2.6}px)`;
+    } else {
+      D.ring.style.display = 'none'; D.arrow.style.display = 'none'; D.el.classList.remove('pointing'); D.pup.style.transform = '';
+    }
+    // Spotlight
+    if (D.spotT) {
+      const s = targetRect(typeof D.spotT === 'function' ? D.spotT() : D.spotT);
+      if (s) {
+        const pad = 8, L = s.left - pad, Tp = s.top - pad, Wd = s.width + pad * 2, H = s.height + pad * 2;
+        Object.assign(D.spotEl.style, { display: 'block', left: L + 'px', top: Tp + 'px', width: Wd + 'px', height: H + 'px' });
+        const set = (b, l, t, w, h) => Object.assign(b.style, { display: 'block', left: l + 'px', top: t + 'px', width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px' });
+        set(D.blk[0], 0, 0, innerWidth, Tp); set(D.blk[1], 0, Tp + H, innerWidth, innerHeight - Tp - H); set(D.blk[2], 0, Tp, L, H); set(D.blk[3], L + Wd, Tp, innerWidth - L - Wd, H);
+      }
+    } else if (D.spotEl && D.spotEl.style.display !== 'none') { D.spotEl.style.display = 'none'; D.blk.forEach((b) => (b.style.display = 'none')); }
+  }
+  /** Lobby: alles außer dem Ziel abdunkeln (null = aus) */
+  D.spot = function (t) { D.spotT = t; };
+
+  // ================================================================ Ablauf-Hilfen
+  T.aborters = [];
+  T.onAbort = (fn) => T.aborters.push(fn);
+  const check = () => { if (T.aborted) throw ABORT; };
+  const sleep = (ms) => new Promise((res, rej) => { const t = setTimeout(res, ms); T.onAbort(() => { clearTimeout(t); rej(ABORT); }); });
+  const until = (fn) => new Promise((res, rej) => { const iv = setInterval(() => { if (T.aborted) { clearInterval(iv); rej(ABORT); } else if (fn()) { clearInterval(iv); res(); } }, 50); });
+  /** Auftrag mit Hilfe nach 12/25/40 Sekunden */
+  async function task(text, cond, o) {
+    o = o || {}; check();
+    D.task(text); if (o.point) D.point(o.point);
+    T.stepSkip = false;
+    const t0 = now(); let st = 0;
+    await until(() => {
+      if (o.tick) o.tick();
+      if (T.stepSkip || cond()) return true;
+      const el = (now() - t0) / 1000;
+      if (st === 0 && el > 12) { st = 1; D.task(o.tip || text, true); }
+      if (st === 1 && el > 25) { st = 2; if (o.point) D.point(o.point, true); }
+      if (st === 2 && el > 40) { st = 3; D.btns.innerHTML = '<button class="sec">Weiter</button>'; D.btns.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); T.stepSkip = true; }); }
+      return false;
+    });
+    D.unpoint(); D.bub.classList.remove('hint');
+    if (!o.noCheer) { D.cheer(); await D.say(praise(), { wait: 700 }); }
+  }
+  T.task = task;
+
+  // ================================================================ Übungsplatz
+  const ARENA = {
+    name: 'Übungsplatz', icon: '🎯', voidY: -12, bounds: { x: 10, z: 8 }, tutorial: true,
+    look: { skyTop: [0.24, 0.3, 0.55], skyBot: [0.72, 0.62, 0.72], fog: [0.5, 0.5, 0.62], near: 30, far: 90, sun: [0.9, 0.85, 0.78], ambTop: [0.36, 0.38, 0.5], ambBot: [0.2, 0.17, 0.2] },
+    boxes: [
+      { c: [0, -1.5, 0], s: [20, 3, 15], col: '#3a3d4a', top: '#5d6274' },
+      { c: [0, 1.25, -7.8], s: [21.2, 3.5, 0.6], col: '#2b2e3a' },
+      { c: [-10.3, 1, 0], s: [0.6, 3, 15.6], col: '#2b2e3a' },
+      { c: [10.3, 1, 0], s: [0.6, 3, 15.6], col: '#2b2e3a' },
+      { c: [0, 0.3, 7.8], s: [21.2, 0.6, 0.6], col: '#2b2e3a', top: '#ffd54a' },
+      { c: [-5, 0.6, -3.6], s: [3, 1.2, 2.6], col: '#6d4c41', top: '#e53935' },
+    ],
+    deco: [   // Graffiti an der Rückwand
+      { t: 'box', c: [-7, 1.4, -7.45], s: [3.4, 1.6, 0.06], col: '#e53935', emis: [0.25, 0.04, 0.03] },
+      { t: 'box', c: [-2.8, 1.9, -7.45], s: [2.6, 1.2, 0.06], col: '#1e88e5', emis: [0.04, 0.12, 0.3] },
+      { t: 'box', c: [1.2, 1.2, -7.45], s: [3.2, 1.4, 0.06], col: '#43a047', emis: [0.05, 0.22, 0.05] },
+      { t: 'box', c: [5.6, 1.7, -7.45], s: [3, 1.5, 0.06], col: '#fdd835', emis: [0.3, 0.26, 0.02] },
+      { t: 'sphere', c: [-4.8, 2.4, -7.45], s: [1.4, 1.4, 0.1], col: '#ff5fa2', emis: [0.3, 0.05, 0.15] },
+      { t: 'sphere', c: [3.4, 0.6, -7.45], s: [1.1, 1.1, 0.1], col: '#ffffff', emis: [0.2, 0.2, 0.2] },
+      { t: 'box', c: [-10.0, 1.2, -3], s: [0.06, 1.6, 3], col: '#ff8f1f', emis: [0.3, 0.12, 0.02] },
+      { t: 'box', c: [10.0, 1.4, 2], s: [0.06, 1.4, 3.2], col: '#8e44ff', emis: [0.12, 0.05, 0.3] },
+    ],
+    spawns: [[-4, 1, 2.5], [4, 1, 0]],
+  };
+  const CIRCLE = [2.5, 0, 3.2], PLAT = { c: [-5, 1.2, -3.6], hx: 1.5, hz: 1.3 }, HOME = [4, 0, 0];
+
+  function startPractice() {
+    const g = S3.game, UI = S3.UI;
+    S3.ARENAS.push(ARENA); const idx = S3.ARENAS.length - 1;
+    T.starting = true;
+    try { g.startMatch({ slots: ['human', 'ai'], difficulty: 'noob', wins: 3, lives: 3, gmode: 'ffa', arena: idx, abilities: ['dash', 'none'] }); }
+    finally { S3.ARENAS.pop(); T.starting = false; }
+    UI.hideAll(); g.tutorial = true; g.demoNoDrops = true; S3.Input.solo = true; g.countT = Math.min(g.countT, 1.2);
+    const me = g.fighters[0], pu = g.fighters[1];
+    T.me = me; T.puppet = pu; pu.home = HOME.slice(); pu.glide = false; pu.isPuppet = true;
+    pu.col = [0.62, 0.64, 0.68]; pu.colHex = '#9ea3ad';
+    pu.ai.think = () => puppetInput(pu);
+    putAt(me, [-4, 0, 2.5]); putAt(pu, HOME);
+  }
+  function putAt(f, p) {
+    const g = f.g, y = g.world.groundAt(p[0], p[2], 30, 0);
+    f.p = [p[0], (y === null ? 0 : y) + 0.02, p[2]]; f.v = [0, 0, 0];
+    if (f.isPuppet) f.home = f.p.slice();
+  }
+  function puppetInput(f) {
+    const o = { mx: 0, mz: 0, jump: false, punch: false, kick: false, shoot: false, sw: false, reload: false, ability: false, attack: false, dash: false };
+    if (f.stun > 0 || !f.onGround) return o;
+    let h = f.home;
+    if (f.glide) h = [f.home[0], f.home[1], f.home[2] + Math.sin(f.g.time * 0.9) * 2.6];
+    const dx = h[0] - f.p[0], dz = h[2] - f.p[2], d = Math.hypot(dx, dz);
+    if (d > (f.glide ? 0.15 : 0.8)) { const k = f.glide ? 0.42 : 0.35; o.mx = M.clamp(dx / d, -1, 1) * k; o.mz = M.clamp(dz / d, -1, 1) * k; }
+    else if (!f.glide) { f.yaw = Math.atan2(T.me.p[0] - f.p[0], T.me.p[2] - f.p[2]); }
+    return o;
+  }
+  function equipGun(f, id) {
+    const def = S3.W.byId[id]; if (!def) return;
+    f.gun = { def, ammo: def.mag, reserve: def.reserve }; f.active = 'gun'; f.reloadT = 0; f.fireCd = 0; f.burstLeft = 0; f.spin = 0; f.heatV = 0; f.overT = 0; f.charge = 0; f.chargeHold = 0; f.swapT = 0.2;
+    f.g.sound('pickup');
+  }
+  function dropItem(g, id, at, life) {
+    const def = S3.W.byId[id], y = g.world.groundAt(at[0], at[2], 30, 0) || 0, spot = [at[0], y, at[2]];
+    const it = { def, target: spot, p: [spot[0], spot[1] + 14, spot[2]], v: [0, 0, 0], state: 'warn', t: 1.0, warnMax: 1.0, spin: 0, spinRate: 6, tumble: 0, yaw: 0, age: 0, life: life || 999, bounced: false };
+    if (def.kind === 'gun') { it.ammo = def.mag; it.reserve = def.reserve; }
+    g.items.push(it); return it;
+  }
+  let wall = null;
+  function addWall(g) {
+    const w = g.world, a = { c: [0.6, 0.85, 0], s: [0.5, 1.7, 3.6], col: '#9aa0ad', top: '#c6ccd8' };
+    wall = { ...a, c: a.c.slice(), c0: a.c.slice(), s: a.s.slice(), colA: S3.rgb(a.col), topA: S3.rgb(a.top), delta: [0, 0, 0], move: null };
+    w.place(wall); w.boxes.push(wall);
+  }
+  function removeWall(g) { if (wall && g.world) g.world.boxes = g.world.boxes.filter((b) => b !== wall); wall = null; }
+
+  // Fortschrittspunkte
+  function progress(n, i) { D.prog.innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'ok' : k === i ? 'cur' : ''}"></i>`).join(''); D.prog.classList.toggle('on', n > 0); }
+
+  // ================================================================ Teil 1: Grundlagen
+  async function part1() {
+    T.ctx = 'game'; T.part = 1; T.set('part', 1);
+    startPractice();
+    const g = S3.game, me = T.me, pu = T.puppet;
+    D.enter(); progress(11, 0);
+    await D.say(`Yo ${playerName()}! Ich bin Dosi.|Ich zeig dir, wie man hier richtig austeilt.`, { wait: 2600 });
+    await until(() => g.state === 'play');
+    // 1 Laufen
+    progress(11, 0);
+    await D.say(`Mit ${K('move')} läufst du.`, { wait: 1800 });
+    T.showCircle = true;
+    await task('Lauf in den leuchtenden Kreis!', () => me.onGround && Math.hypot(me.p[0] - CIRCLE[0], me.p[2] - CIRCLE[2]) < 1.15, { point: { p: CIRCLE, r: 40 }, tip: 'Der gelbe Kreis da! Einfach reinlaufen.' });
+    T.showCircle = false;
+    // 2 Springen
+    progress(11, 1);
+    await D.say(`Tipp auf ${K('jump')} und hüpf auf die Plattform.`, { wait: 1800 });
+    await task('Spring auf die rote Plattform!', () => me.onGround && me.p[1] > 0.9 && Math.abs(me.p[0] - PLAT.c[0]) < PLAT.hx + 0.2 && Math.abs(me.p[2] - PLAT.c[2]) < PLAT.hz + 0.2,
+      { point: () => ({ p: PLAT.c, r: 40 }), tip: `Lauf hin und drück ${K('jump')}, wenn du davor stehst.` });
+    // 3 Doppelsprung
+    progress(11, 2);
+    await D.say(`In der Luft nochmal ${K('jump')}: Doppelsprung!`, { wait: 1800 });
+    await task('Mach einen Doppelsprung!', () => me.jumps === 2, { point: btn('jump') ? { el: btn('jump') } : null, tip: `Erst springen, dann ganz oben nochmal ${K('jump')}.` });
+    // 4 Dash
+    progress(11, 3);
+    await D.say(`Mit ${K('ability')} flitzt du kurz los und bist dabei unverwundbar.`, { wait: 2200 });
+    await task('Mach einen Dash!', () => me.dashT > 0, { point: btn('ability') ? { el: btn('ability') } : null, tip: `Drück ${K('ability')}, am besten beim Laufen.` });
+    // 5 Schlagen
+    progress(11, 4);
+    T.ev = {};
+    await D.say(`Jetzt die Puppe! Ist ein Gegner nah, schlägst du mit ${K('attack')} zu.`, { wait: 2400 });
+    await task('Schlag die Puppe 3-mal!', () => (T.ev.melee || 0) >= 3, { point: { p: () => T.puppet.center(), r: 34 }, tip: `Lauf ganz nah ran und drück ${K('attack')}.` });
+    // 6 Power-Schlag
+    progress(11, 5);
+    T.ev = {};
+    await D.say(`Halt ${K('attack')} gedrückt, lade auf und lass los!`, { wait: 2200 });
+    await task('Power-Schlag: halten, aufladen, loslassen!', () => (T.ev.power || 0) >= 1, { point: btn('attack') ? { el: btn('attack') } : null, tip: 'Länger halten! Erst loslassen, wenn es richtig funkelt.' });
+    // 7 Waffe aufheben
+    progress(11, 6);
+    const fw = [Math.sin(me.yaw), Math.cos(me.yaw)];
+    let at = [M.clamp(me.p[0] + fw[0] * 2.2, -8, 8), 0, M.clamp(me.p[2] + fw[1] * 2.2, -6, 6)];
+    if (Math.hypot(at[0] - pu.p[0], at[2] - pu.p[2]) < 2) at = [-2, 0, 2.5];
+    if (Math.abs(at[0] - PLAT.c[0]) < 2 && Math.abs(at[2] - PLAT.c[2]) < 2) at = [-2, 0, 0];
+    me.gun = null; if (me.active === 'gun') me.active = 'none';
+    const pistol = dropItem(g, 'pistol', at);
+    await D.say('Da kommt was von oben! Lauf drüber, dann hebst du es auf.', { wait: 2000 });
+    await task('Heb die Pistole auf!', () => me.gun && me.gun.def.id === 'pistol', { point: { p: () => (pistol.dead ? null : [pistol.p[0], pistol.p[1] + 0.4, pistol.p[2]]), r: 30 }, tip: 'Einfach drüberlaufen, sie springt dir in die Hand.' });
+    // 8 Auto-Schuss
+    progress(11, 7);
+    putAt(me, [-4, 0, 0]); me.yaw = Math.PI / 2; putAt(pu, HOME); T.ev = {};
+    await D.say(`Kurz ${dev() === 'touch' ? 'auf Angriff tippen' : K('attack') + ' drücken'} schießt automatisch.`, { wait: 2000 });
+    await task('Triff die Puppe 3-mal!', () => (T.ev.shot || 0) >= 3, { point: btn('attack') ? { el: btn('attack') } : { p: () => T.puppet.center(), r: 34 }, tip: 'Steh ruhig und tippe mehrmals kurz.' });
+    // 9 Selbst zielen
+    progress(11, 8);
+    pu.glide = true; T.ev = {};
+    const aimTxt = dev() === 'touch' ? 'Zieh den Angriffsknopf in eine Richtung und lass los.' : dev() === 'pad' ? 'Ziel mit dem rechten Stick und drück RT.' : 'Zeig mit der Maus hin und klick.';
+    await D.say(`${aimTxt}|Läuft der Gegner, musst du vor ihn zielen!`, { wait: 2200 });
+    await task('Triff 2-mal, selbst gezielt!', () => (T.ev.manual || 0) >= 2, { point: btn('attack') ? { el: btn('attack') } : null, tip: 'Ein Stück vor die Puppe zielen, in die Richtung, in die sie läuft.' });
+    // 10 Werfen
+    progress(11, 9);
+    pu.glide = false; T.ev = {};
+    if (!me.gun) equipGun(me, 'pistol');
+    await D.say('Leer? Wirf die Waffe einfach auf den Gegner!', { wait: 1800 });
+    await task('Wirf die Waffe auf die Puppe!', () => (T.ev.thrown || 0) >= 1, { point: () => (btn('throw') ? { el: btn('throw') } : { p: () => T.puppet.center(), r: 34 }), tip: `Drück ${K('throw')}, dann fliegt die Waffe zur Puppe.`, tick: () => { if (!me.gun && !T.thrownAt && !me.melee) equipGun(me, 'pistol'); if (T.thrownAt && !(T.ev.thrown) && now() - T.thrownAt > 2500 && !me.gun) { T.thrownAt = 0; } } });
+    // 11 Kiste
+    progress(11, 10);
+    if (g.X) { g.X.crates = []; S3.X.spawnCrate(g); }
+    const crate = () => g.X && g.X.crates[0];
+    await D.say('Siehst du die Kiste? Geh hin und öffne sie.', { wait: 2000 });
+    let opened = false;
+    await task(`Öffne die Kiste${dev() === 'touch' ? ' (Knopf Werfen)' : ' mit ' + K('throw')}!`, () => { const c = crate(); if (c && (c.state === 'open')) opened = true; return opened; },
+      { point: { p: () => { const c = crate(); return c && c.state !== 'sky' ? [c.p[0], c.p[1] + 0.6, c.p[2]] : null; }, r: 38 }, tip: 'Stell dich direkt daneben und bleib kurz stehen.', tick: () => { if (!crate() && !opened) S3.X.spawnCrate(g); } });
+    progress(11, 11);
+    await sleep(1200);
+  }
+
+  // ================================================================ Teil 2: Spezialwaffen
+  const SPECIAL = [
+    { id: 'sniper', say: 'Halten lädt auf, loslassen feuert.|Aber nicht zu lange, sonst knallt\'s in deiner Hand!', task: 'Triff mit mindestens 80 % Ladung!', tip: 'Halten, bis der Laser richtig rot ist, dann loslassen.', ok: () => (T.ev.snipe80 || 0) >= 1 },
+    { id: 'grenadel', say: 'Fliegt im Bogen. Wo der Kreis ist, kracht\'s.', task: 'Triff die Puppe hinter der Mauer!', tip: 'Ziel über die Mauer, der Bogen macht den Rest.', ok: () => (T.ev.gun || 0) >= 1, wall: true },
+    { id: 'plasma', say: 'Drei hüpfende Plasmabälle, aber nach 4 Schüssen ist sie heiß.', task: 'Schieß, bis sie überhitzt, und warte, bis sie abkühlt.', tip: 'Viermal schnell hintereinander schießen.', ok: () => T.ev.cooled },
+    { id: 'lmp', say: 'Die Mini-Gun muss erst warmlaufen. Draufbleiben!', task: '2 Sekunden Dauerfeuer!', tip: `${dev() === 'touch' ? 'Angriff gedrückt halten' : K('attack') + ' gedrückt halten'}, nicht loslassen.`, ok: () => (T.ev.streak || 0) >= 2 },
+    { id: 'thunderblaster', say: 'Der Thunder Blaster schießt Blitze, die von Gegner zu Gegner springen.', task: 'Triff die Puppe mit einem Blitz!', tip: 'Einfach auf die Puppe schießen.', ok: () => (T.ev.gun || 0) >= 1 },
+    { id: 'meteorcannon', say: 'Ein Meteor, und danach regnet es kleine Meteore.', task: 'Triff die Puppe mit dem Meteor!', tip: 'Fliegt im Bogen, ziel direkt auf die Puppe.', ok: () => (T.ev.gun || 0) >= 1 },
+    { id: 'voidlauncher', say: 'Saugt alles ein und dann: BUMM.', task: 'Lass die Puppe einsaugen!', tip: 'Schieß das Schwarze Loch direkt neben die Puppe.', ok: () => (T.ev.gun || 0) >= 1 },
+  ];
+  async function part2() {
+    T.ctx = 'game'; T.part = 2; T.set('part', 2);
+    const g = S3.game;
+    if (!g.tutorial || !T.me) startPractice();
+    const me = T.me, pu = T.puppet;
+    progress(SPECIAL.length, 0);
+    D.show(); if (!D.el.classList.contains('on')) D.enter();
+    await until(() => g.state === 'play');
+    D.wow(); await D.say('Jetzt wird\'s wild. Die Spezialwaffen!', { wait: 1800 });
+    for (let i = 0; i < SPECIAL.length; i++) {
+      const s = SPECIAL[i], def = S3.W.byId[s.id]; if (!def) continue;
+      progress(SPECIAL.length, i);
+      putAt(me, [-4, 0, 0]); me.yaw = Math.PI / 2; me.v = [0, 0, 0]; putAt(pu, HOME); pu.glide = false;
+      if (s.wall) addWall(g);
+      // Waffe schwebt herunter, Karte zeigt das Besondere
+      const it = dropItem(g, s.id, [-2.2, 0, 0], 999);
+      card(def); D.wow();
+      await D.say(s.say, { wait: 2600 });
+      it.dead = true; g.items = g.items.filter((x) => x !== it);
+      equipGun(me, s.id); card(null);
+      T.ev = {}; T.snipeCh = 0;
+      let restart = false;
+      T.onOverload = () => { restart = true; };
+      await task(s.task, () => { if (restart) return false; return s.ok(); }, {
+        tip: s.tip, noCheer: true,
+        tick: () => {
+          if (restart) { restart = false; T.snipeCh = 0; T.shotCh = 0; D.warn(); D.say('Hab ich doch gesagt!', { wait: 1200 }).catch(() => {}); T.ev = {}; equipGun(me, s.id); }
+          if (s.id === 'plasma') { if (me.overT > 0) T.ev.hot = true; else if (T.ev.hot) T.ev.cooled = true; }
+          if (me.gun && me.gun.def.id === s.id) me.gun.reserve = Math.max(me.gun.reserve, me.gun.def.mag * 2);
+          if (!me.gun || me.gun.def.id !== s.id) equipGun(me, s.id);
+        },
+      });
+      T.onOverload = null;
+      if (s.wall) removeWall(g);
+      g.slowmoT = Math.max(g.slowmoT || 0, 0.45); D.cheer();
+      await D.say(praise(), { wait: 800 });
+    }
+    progress(SPECIAL.length, SPECIAL.length);
+    // Abschluss: Puppe fliegt weg
+    pu.glide = false; pu.stun = 2; pu.v = [9, 15, -4]; g.slowmoT = 1.4; g.shake && g.shake(0.4);
+    const pc = S3.rgb ? me.col : [1, 1, 1];
+    for (let k = 0; k < 90; k++) g.part([me.p[0], me.p[1] + 1.4, me.p[2]], [rnd(-6, 6), rnd(4, 11), rnd(-6, 6)], Math.random() < 0.5 ? pc : [[1, 0.84, 0.3], [0.3, 0.7, 1], [0.3, 0.8, 0.35]][k % 3], rnd(0.08, 0.16), rnd(1, 1.8), 9, 0.97);
+    g.sound('win');
+    banner('PROBE-MATCH GESCHAFFT!');
+    D.cheer();
+    await D.say('Du bist bereit. Ab in die Lobby!', { wait: 2400 });
+    banner(null);
+  }
+  function card(def) {
+    let c = document.getElementById('dz-card');
+    if (!def) { if (c) c.classList.remove('on'); return; }
+    if (!c) { c = document.createElement('div'); c.id = 'dz-card'; document.body.appendChild(c); }
+    const R = S3.W.RAR[def.rar];
+    c.style.setProperty('--rc', R.col);
+    c.innerHTML = `<div class="ic">${ic('gun')}</div><div><small style="color:${R.col}">${R.name}</small><b>${def.name}</b><span><em>Das Besondere:</em> ${def.sig || ''}</span></div>`;
+    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  }
+  function banner(text) {
+    let b = document.getElementById('dz-banner');
+    if (!text) { if (b) b.classList.remove('on'); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'dz-banner'; document.body.appendChild(b); }
+    b.innerHTML = [...text].map((ch, i) => `<span style="--i:${i};color:${['#e53935', '#1e88e5', '#43a047', '#fdd835'][i % 4]}">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
+    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+    const r = b.getBoundingClientRect(); burst([r.left + r.width / 2, r.top + r.height / 2], 30, Math.min(innerWidth, 500) * 0.5);
+  }
+
+  // ================================================================ Teil 3: Lobby-Rundgang
+  const $l = (s) => document.querySelector('#lobby ' + s);
+  async function toLobby() {
+    const g = S3.game, UI = S3.UI;
+    removeWall(g); card(null); progress(0, 0);
+    g.tutorial = false; T.me = null; T.puppet = null;
+    UI.hideAll(); g.startDemo(); T.inLobbyTut = true; UI.show('main');
+    await sleep(900);
+  }
+  async function part3() {
+    T.ctx = 'lobby'; T.part = 3; T.set('part', 3);
+    const UI = S3.UI, Rw = S3.Rewards, L = S3.Lobby;
+    if (UI.visible() !== 'main') { UI.show('main'); await sleep(700); }
+    document.getElementById('lb-pick') && document.getElementById('lb-pick').classList.remove('on');
+    D.show(); D.enter(); D.el.classList.add('crate');
+    // 1 Oben
+    D.spot({ el: $l('.lb-top') });
+    await D.say('Oben siehst du dein Level, die EP und deine Farbdosen.|Spielen bringt EP und Farbdosen. Mehr Level, mehr Sachen zum Freischalten.');
+    // 2 Startgeld
+    D.spot({ el: $l('.lb-coins') });
+    await D.say('Und weil du neu bist: Startgeld von mir!', { wait: 1400 });
+    if (!T.load().coins && !T.replay) { await coinRain(300); T.set('coins', true); } else await coinRain(0);
+    // 3 Shop
+    D.spot({ el: $l('[data-a=lb-shop]') });
+    D.point({ el: $l('[data-a=lb-shop]') });
+    await D.say('Ab in den Shop!', { wait: false });
+    await task('Tipp auf den Shop.', () => UI.visible() === 'shop', { noCheer: true, point: { el: $l('[data-a=lb-shop]') } });
+    D.spot(null); T.ctx = 'screen';
+    const marks = Rw.ITEMS.filter((it) => it.shop && !Rw.owns(it.id) && it.cat === 'skin').sort((a, b) => Rw.price(a) - Rw.price(b)).slice(0, 3).map((it) => it.id);
+    T.marks = marks; T.bought = null;
+    const mk = () => document.querySelector(`#scr-shop [data-a=rw-pick][data-v="${marks[0]}"]`);
+    await D.say('Such dir was aus! Die markierten Sachen kannst du dir leisten.', { wait: false });
+    await task('Kauf dir etwas!', () => !!T.bought, { noCheer: true, point: () => (mk() ? { el: mk() } : null), tip: 'Tipp auf ein markiertes Teil und dann auf Kaufen.' });
+    T.marks = null; D.cheer();
+    await D.say('Gekauft! Steht dir bestimmt.', { wait: 1300 });
+    const back = (id) => () => { const b = document.querySelector(`#scr-${id} [data-a=back]`); return b ? { el: b } : null; };
+    await task('Jetzt zurück in die Lobby.', () => UI.visible() === 'main', { noCheer: true, point: back('shop') });
+    T.ctx = 'lobby'; await sleep(400);
+    // 4 Mein Stickman
+    const lk = () => $l('.lb-side [data-a=lb-locker]');
+    D.spot({ el: lk() });
+    await D.say('Bei "Mein Stickman" ziehst du deine Sachen an.', { wait: false });
+    await task('Tipp auf "Mein Stickman".', () => UI.visible() === 'locker', { noCheer: true, point: { el: lk() } });
+    D.spot(null); T.ctx = 'screen';
+    const bought = T.bought, cat = bought && Rw.BY[bought] ? Rw.BY[bought].cat : 'skin';
+    try { const e = document.createElement('b'); e.dataset.s = 'locker'; e.dataset.v = cat; UI.action('rw-tab', e); } catch (e) { /* ignore */ }
+    T.picked = false;
+    const bc = () => document.querySelector(`#scr-locker [data-a=rw-pick][data-v="${bought}"]`);
+    await task('Tipp auf dein neues Teil.', () => T.picked || !bought, { noCheer: true, point: () => (bc() ? { el: bc() } : null) });
+    if (bought && !Rw.equipped(cat, bought)) Rw.equip(bought);
+    await task('Und zurück in die Lobby.', () => UI.visible() === 'main', { noCheer: true, point: back('locker') });
+    T.ctx = 'lobby'; await sleep(500);
+    spinFig(); D.cheer();
+    await D.say('Sieht gefährlich aus!', { wait: 1600 });
+    // 5 Aufgaben
+    const qs = () => $l('.lb-side [data-a=lb-quests]');
+    D.spot({ el: qs() });
+    await D.say('Hier sind deine Aufgaben.', { wait: false });
+    await task('Tipp auf "Aufgaben".', () => UI.visible() === 'quests', { noCheer: true, point: { el: qs() } });
+    D.spot(null); T.ctx = 'screen';
+    await D.say('Jeden Tag neue Aufgaben, die bringen extra EP.');
+    await task('Zurück in die Lobby.', () => UI.visible() === 'main', { noCheer: true, point: back('quests') });
+    T.ctx = 'lobby'; await sleep(400);
+    // 6 Modi
+    D.spot({ el: $l('.lb-mode') });
+    await D.say('Hier wählst du, was du spielen willst.', { wait: false });
+    await task('Tipp auf die Modus-Anzeige.', () => { const p = document.getElementById('lb-pick'); return p && p.classList.contains('on'); }, { noCheer: true, point: { el: $l('.lb-mode') } });
+    await sleep(350);
+    const MODES = [['ffa', 'Jeder gegen Jeden: Alle gegen alle, wer übrig bleibt, gewinnt.'], ['3v1', '3 gegen 1: Einer wird zum Riesen, die anderen drei müssen ihn stoppen.'], ['train', 'Training: Üben gegen Bots, ganz ohne Druck.'], ['online', 'Online: Spiel mit Freunden über einen Raum-Code.']];
+    for (const [id, txt] of MODES) {
+      const el = document.querySelector(`#lb-pick [data-a=lb-mode][data-v="${id}"]`); if (!el) continue;
+      try { el.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* ignore */ }
+      D.spot({ el }); el.classList.add('dz-glow');
+      await D.say(txt);
+      el.classList.remove('dz-glow');
+    }
+    const done = () => document.querySelector('#lb-pick [data-a=lb-done]');
+    D.spot(done() ? { el: done() } : null);
+    await task('Tipp auf "Fertig".', () => { const p = document.getElementById('lb-pick'); return !p || !p.classList.contains('on'); }, { noCheer: true, point: () => (done() ? { el: done() } : null) });
+    await sleep(300);
+    // 7 Fähigkeit
+    D.spot({ el: $l('.lb-abil') }); D.point({ el: $l('.lb-abil') });
+    await D.say('Das ist deine Fähigkeit. Ab Level 3 bekommst du neue Fähigkeiten statt Dash.');
+    D.unpoint();
+    // 8 Spielen
+    D.spot({ el: $l('.lb-go') }); D.point({ el: $l('.lb-go') });
+    await D.say('Jetzt du. Zeig\'s denen!');
+    D.unpoint(); D.spot(null);
+  }
+  async function coinRain(n) {
+    const tgt = $l('.lb-coins'); if (!tgt) return;
+    const Rw = S3.Rewards, bEl = tgt.querySelector('b'), start = Rw.p.coins, r = tgt.getBoundingClientRect(), from = D.capPos(), cnt = n ? 18 : 0;
+    for (let i = 0; i < cnt; i++) {
+      const c = document.createElement('i'); c.className = 'dz-coin'; c.innerHTML = ic('can'); c.style.left = from[0] + 'px'; c.style.top = from[1] + 'px'; D.fx.appendChild(c);
+      const dx = r.left + r.width * 0.3 - from[0], dy = r.top + r.height / 2 - from[1];
+      c.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: `translate(calc(-50% + ${dx * 0.4 + rnd(-60, 60)}px), calc(-50% + ${dy * 0.4 - 80}px)) scale(1.1)`, opacity: 1, offset: 0.45 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.6)`, opacity: 1 }], { duration: 700, delay: i * 55, easing: 'ease-in-out', fill: 'both' }).onfinish = () => {
+        c.remove(); const v = Math.round(start + (n * (i + 1)) / cnt); if (bEl) bEl.textContent = v.toLocaleString('de-DE');
+        tgt.animate([{ transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 160 });
+        const A = S3.Audio; if (A && A.ctx && !A.muted) A.tone(1800 + i * 20, 2400, 0.05, 'triangle', 0.04);
+      };
+    }
+    if (n) { Rw.p.coins += n; Rw.save(); }
+    await sleep(cnt * 55 + 800);
+    try { S3.Lobby.render(); } catch (e) { /* ignore */ }
+  }
+  function spinFig() {
+    const Sc = S3.Lobby && S3.Lobby.Scene; if (!Sc) return;
+    const y0 = Sc.yawUser || 0, t0 = now();
+    const st = () => { const k = Math.min(1, (now() - t0) / 900); Sc.yawUser = y0 + Math.PI * 2 * (1 - Math.pow(1 - k, 3)); if (k < 1) requestAnimationFrame(st); else Sc.yawUser = y0; };
+    st();
+  }
+
+  // ================================================================ Start, Ende, Überspringen
+  T.start = async function (opts) {
+    opts = opts || {};
+    if (T.on) return;
+    mount(); T.on = true; T.aborted = false; T.aborters = []; T.replay = !!opts.replay;
+    document.body.classList.add('tut-on'); D.skipBtn.classList.add('on');
+    if (S3.Rewards) S3.Rewards._dailyShown = true;
+    D.el.style.setProperty('--pc', (S3.game && S3.game.fighters && S3.game.fighters[0] && S3.game.fighters[0].colHex) || '#e53935');
+    const st = T.load(), from = opts.part || (st.part >= 1 && st.part <= 3 && !st.done ? st.part : 0);
+    try {
+      if (!from) {
+        const go = await startScreen();
+        if (!go) { await finish(true); return; }
+      }
+      if (!from || from === 1) await part1();
+      if (!from || from <= 2) await part2();
+      if (S3.UI.visible() !== 'main' || (S3.game && !S3.game.demo)) await toLobby();
+      await part3();
+      await finish(false);
+    } catch (e) {
+      if (e !== ABORT) { console.error(e); try { await finish(true); } catch (x) { /* ignore */ } }
+    }
+  };
+  async function startScreen() {
+    T.ctx = 'start';
+    let s = document.getElementById('dz-start');
+    if (!s) { s = document.createElement('div'); s.id = 'dz-start'; document.body.appendChild(s); }
+    s.innerHTML = '<canvas></canvas>'; s.classList.add('on'); wallCanvas(s.querySelector('canvas'));
+    D.skipBtn.classList.remove('on');
+    D.enter();
+    const r = await D.say(`Yo ${playerName()}! Ich bin Dosi.|Ich zeig dir, wie man hier richtig austeilt. Bereit?`, { btns: [{ t: 'Los geht\'s', v: true, cls: 'go' }, { t: 'Ich kenne das Spiel schon', v: false, cls: 'sec' }] });
+    s.classList.remove('on'); D.skipBtn.classList.add('on');
+    return r;
+  }
+  function wallCanvas(cv) {
+    const w = cv.width = Math.min(1400, innerWidth), h = cv.height = Math.min(1400, innerHeight), x = cv.getContext('2d');
+    x.fillStyle = '#17181e'; x.fillRect(0, 0, w, h);
+    const bw = 72, bh = 30;
+    for (let row = 0; row * bh < h; row++) { const off = row % 2 ? bw / 2 : 0; for (let col = -1; col * bw < w; col++) { const v = 34 + (Math.random() * 14 | 0); x.fillStyle = `rgb(${v},${v - 2},${v + 6})`; x.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4); } }
+    x.font = '700 70px Bangers, Impact, sans-serif'; x.globalAlpha = 0.08; x.fillStyle = '#fff';
+    ['YO', 'POW', 'DOSI', 'GO'].forEach((t, i) => { x.save(); x.translate(w * (0.15 + i * 0.25), h * (0.2 + (i % 2) * 0.55)); x.rotate(-0.2 + i * 0.1); x.fillText(t, 0, 0); x.restore(); });
+  }
+  T.askSkip = function () {
+    if (!T.on || T.asking) return; T.asking = true;
+    const g = S3.game, paused = g && g.tutorial && g.state === 'play';
+    if (paused) { g.state = 'paused'; }
+    D.wow();
+    const o = document.createElement('div'); o.id = 'dz-ask';
+    o.innerHTML = `<div class="in"><p>Echt jetzt? Dann verpasst du mein Spray-Tag!</p><div><button class="sec" data-v="1">Ja, überspringen</button><button class="go" data-v="0">Nein, weiter</button></div></div>`;
+    document.body.appendChild(o);
+    o.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+      o.remove(); T.asking = false;
+      if (paused && g.state === 'paused') g.state = 'play';
+      if (b.dataset.v === '1') finish(true);
+    });
+  };
+  async function finish(skipped) {
+    const was = T.on; if (!was) return;
+    T.aborted = true; T.aborters.forEach((f) => { try { f(); } catch (e) { /* ignore */ } }); T.aborters = [];
+    const g = S3.game, UI = S3.UI, Rw = S3.Rewards, st = T.load();
+    // Belohnungen
+    if (!T.replay) {
+      if (!st.coins && Rw) { Rw.p.coins += 300; Rw.save(); st.coins = true; }
+      if (!skipped && !st.tag && Rw) { Rw.p.own.tg_dosi = 1; Rw.addEP(100, []); Rw.save(); st.tag = true; }
+      st.done = true; st.skipped = !!skipped; st.part = 0; T.save(st);
+    }
+    D.spot(null); D.unpoint(); card(null); banner(null); progress(0, 0); T.showCircle = false;
+    const s = document.getElementById('dz-start'); if (s) s.classList.remove('on');
+    if (g && g.tutorial) { removeWall(g); g.tutorial = false; T.me = null; T.puppet = null; UI.hideAll(); g.startDemo(); UI.show('main'); }
+    else if (UI.visible() !== 'main' && UI.visible() !== 'login') UI.show('main');
+    T.aborted = false;
+    if (!skipped && !T.replay) { D.cheer(); await D.say('Hier, für dich: 100 EP und mein Spray-Tag!', { wait: 1500 }).catch(() => {}); rewardCard(); }
+    await D.leave();
+    D.el.classList.remove('crate'); D.skipBtn.classList.remove('on'); document.body.classList.remove('tut-on');
+    T.on = false; T.ctx = null; T.replay = false; document.body.classList.remove('tut-game');
+    if (S3.Rewards) S3.Rewards._dailyShown = false;
+    try { S3.Lobby.render(); } catch (e) { /* ignore */ }
+  }
+  T.finish = finish;
+  function rewardCard() {
+    const Rw = S3.Rewards, it = Rw.BY.tg_dosi;
+    const o = document.createElement('div'); o.id = 'dz-reward';
+    o.innerHTML = `<div class="in"><h3>Tutorial geschafft!</h3><div class="row"><div class="ep">+100 <small>EP</small></div><div class="tag"><canvas width="90" height="90"></canvas><b>Spray-Tag "${it.name}"</b></div></div><button class="go">Super!</button></div>`;
+    document.body.appendChild(o);
+    drawTag(o.querySelector('canvas'));
+    const close = () => { o.classList.add('out'); setTimeout(() => o.remove(), 300); };
+    o.querySelector('button').addEventListener('click', close); setTimeout(close, 6000);
+  }
+  function drawTag(cv) {
+    const rows = S3.Rewards.TAGS.dosi, x = cv.getContext('2d'), cs = Math.floor(80 / Math.max(rows.length, rows[0].length)), ox = (90 - rows[0].length * cs) / 2, oy = (90 - rows.length * cs) / 2;
+    rows.forEach((r, j) => [...r].forEach((c, i) => { if (c === '#') { x.fillStyle = j < 3 ? '#1b1b1b' : j === 3 || j === 4 ? '#f2f2f2' : '#e53935'; x.fillRect(ox + i * cs, oy + j * cs, cs - 1, cs - 1); } }));
+  }
+
+  // ================================================================ Einbinden ins Spiel
+  window.addEventListener('load', () => {
+    const UI = S3.UI, G = S3.Game.prototype, F = S3.Fighter.prototype, W = S3.W, Rw = S3.Rewards, A = Acc();
+    if (!UI || !UI.screens) return;
+    mount();
+    // Spray-Tag "Dosi" (nur im Tutorial)
+    if (Rw && Rw.TAGS && !Rw.BY.tg_dosi) {
+      Rw.TAGS.dosi = ['..###..', '.#####.', '.#####.', '.#.#.#.', '.#####.', '.#####.', '.##.##.', '.#####.', '..###..'];
+      const it = { id: 'tg_dosi', cat: 'tag', name: 'Dosi', rar: 2, tut: 1, d: { pat: 'dosi', c: '#e53935' } };
+      Rw.ITEMS.push(it); Rw.BY.tg_dosi = it;
+      const ht = Rw.howTo; Rw.howTo = function (x) { return x && x.tut ? 'Tutorial abschließen' : ht.apply(this, arguments); };
+    }
+    // Spielablauf während des Probe-Matchs
+    const sm = G.startMatch; G.startMatch = function () { if (!T.starting) this.tutorial = false; return sm.apply(this, arguments); };
+    const sd = G.startDemo; G.startDemo = function () { this.tutorial = false; return sd.apply(this, arguments); };
+    const cre = G.checkRoundEnd; G.checkRoundEnd = function () { if (this.tutorial) return; return cre.apply(this, arguments); };
+    const tk = G.tick; G.tick = function (dt) {
+      const r = tk.apply(this, arguments);
+      if (!this.tutorial) return r;
+      if (this.X) { this.X.ev.t = 99; this.X.crateT = Infinity; }
+      for (const f of this.fighters) {
+        f.lives = 3; if (f.respawnT > 1) f.respawnT = 1;
+        if (f.ai && f.ab && f.ab.id !== 'none') f.ab = { id: 'none', cd: 0, over: false };
+        if (f.human && f.alive && f.p[1] < -4) { putAt(f, [-4, 0, 2.5]); }
+        if (f.human && f.charge > 0) T.snipeCh = Math.max(T.snipeCh || 0, f.charge);
+      }
+      return r;
+    };
+    const rs = G.respawn; if (rs) G.respawn = function (f) { const r = rs.apply(this, arguments); if (this.tutorial && f.isPuppet && f.home) { f.p = f.home.slice(); f.v = [0, 0, 0]; } return r; };
+    // Treffer an der Puppe einordnen; der Spieler nimmt keinen Schaden
+    const th = F.takeHit; F.takeHit = function (d, dir, src, at) {
+      const g = this.g;
+      if (!g || !g.tutorial) return th.apply(this, arguments);
+      if (this.human) return th.call(this, Object.assign({}, d, { dmg: 0 }), dir, src, at);
+      const hp0 = this.hp, wasAlive = this.alive, me = T.me;
+      const r = th.apply(this, arguments);
+      if (this.isPuppet && wasAlive && (this.hp < hp0 || !this.alive) && me) {
+        const t = now(), ev = T.ev;
+        if (src === me && me.att) { ev.melee = (ev.melee || 0) + 1; if ((me.att.pow || 0) >= 0.5) ev.power = (ev.power || 0) + 1; }
+        else if (T.thrownAt && t - T.thrownAt < 2000 && (src === me || !src)) { ev.thrown = (ev.thrown || 0) + 1; T.thrownAt = 0; }
+        else if (me.gun && (src === me || !src)) {
+          if (t - (ev._lastHit || 0) > 120) { ev.shot = (ev.shot || 0) + 1; ev.gun = (ev.gun || 0) + 1; if (me._manualAt && t - me._manualAt < 1600) ev.manual = (ev.manual || 0) + 1; }
+          ev._lastHit = t;
+          if (me.gun.def.id === 'sniper' && (T.shotCh || 0) >= 0.8) ev.snipe80 = (ev.snipe80 || 0) + 1;
+        }
+      }
+      return r;
+    };
+    // Schüsse: selbst gezielt? Sniper-Ladung? Mini-Gun-Dauerfeuer?
+    if (S3.Aim) {
+      const af = S3.Aim.afterFire; S3.Aim.afterFire = function (f, d) {
+        if (f.g && f.g.tutorial && f === T.me) {
+          const t = now();
+          if (f.aimIn) f._manualAt = t;
+          if (d.id === 'sniper') { T.shotCh = T.snipeCh || 0; T.snipeCh = 0; }
+          if (d.id === 'lmp') { const ev = T.ev; if (t - (ev._lf || 0) < 400) ev.streak = (ev.streak || 0) + (t - ev._lf) / 1000; else ev.streak = 0; ev._lf = t; }
+        }
+        return af.apply(this, arguments);
+      };
+    }
+    const tw = W.throwWeapon; if (tw) W.throwWeapon = function (f) { if (f.g && f.g.tutorial && f === T.me) T.thrownAt = now(); return tw.apply(this, arguments); };
+    const toast = UI.toast; UI.toast = function (f, text) { if (S3.game && S3.game.tutorial && /Überladen/.test(text || '') && T.onOverload) T.onOverload(); return toast.apply(this, arguments); };
+    // Zielkreis, Zielscheibe auf der Puppe
+    const wd = W.draw; W.draw = function (g, R, t) {
+      wd.apply(this, arguments);
+      if (!g.tutorial) return;
+      try {
+        const pu = T.puppet;
+        if (pu && pu.alive) { const c = pu.center(), fw = pu.fwd(), p = [c[0] + fw[0] * 0.2, c[1] + 0.05, c[2] + fw[2] * 0.2], yaw = pu.yaw;
+          R.draw('sphere', M.trs(p, yaw, [0.42, 0.42, 0.08]), [0.9, 0.15, 0.12], { noShadow: true });
+          R.draw('sphere', M.trs(M.add(p, M.mul(fw, 0.02)), yaw, [0.28, 0.28, 0.08]), [1, 1, 1], { noShadow: true });
+          R.draw('sphere', M.trs(M.add(p, M.mul(fw, 0.04)), yaw, [0.13, 0.13, 0.08]), [0.9, 0.15, 0.12], { noShadow: true }); }
+        if (T.showCircle && T.me) {
+          const pulse = 1 + Math.sin(t * 5) * 0.06, r = 1.1 * pulse, n = 22, y = 0.07;
+          for (let i = 0; i < n; i++) { const a0 = (i / n) * 6.283, a1 = a0 + 6.283 / n * 0.6, p0 = [CIRCLE[0] + Math.sin(a0) * r, y, CIRCLE[2] + Math.cos(a0) * r], p1 = [CIRCLE[0] + Math.sin(a1) * r, y, CIRCLE[2] + Math.cos(a1) * r], L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+            R.draw('box', M.trs([(p0[0] + p1[0]) / 2, y, (p0[2] + p1[2]) / 2], Math.atan2(p1[0] - p0[0], p1[2] - p0[2]), [0.12, 0.03, L]), [1, 0.85, 0.2], { emis: [1, 0.8, 0.2], noShadow: true }); }
+          R.draw('box', M.trs([CIRCLE[0], 1.4, CIRCLE[2]], 0, [0.9, 2.8, 0.9]), [1, 0.85, 0.3], { emis: [0.6, 0.5, 0.1], alpha: 0.12, noShadow: true });
+        }
+      } catch (e) { /* nur Deko */ }
+    };
+    // Shop: markieren, Kauf merken; Schrank: Auswahl merken
+    if (Rw) { const buy = Rw.buy; Rw.buy = function (id) { const r = buy.apply(this, arguments); if (r && T.on) T.bought = id; return r; }; }
+    const act = UI.action; UI.action = function (a, el) {
+      if (a === 'tut-replay') { const gm = document.getElementById('lb-gearm'); if (gm) gm.classList.remove('on'); T.start({ replay: true, part: 0 }); return; }
+      if (T.on && a === 'rw-pick' && el && el.dataset.s === 'locker' && el.dataset.v === T.bought) T.picked = true;
+      if (T.on && a === 'menu' && S3.game && S3.game.tutorial) { const r = act.apply(this, arguments); T.aborted = true; T.aborters.forEach((f) => { try { f(); } catch (e) { /* ignore */ } }); T.aborters = []; D.show(false); D.spot(null); progress(0, 0); card(null); D.skipBtn.classList.remove('on'); document.body.classList.remove('tut-on'); T.on = false; return r; }
+      return act.apply(this, arguments);
+    };
+    setInterval(() => { if (!T.marks) return; document.querySelectorAll('#scr-shop [data-a=rw-pick]').forEach((c) => c.classList.toggle('dz-mark', T.marks.includes(c.dataset.v))); }, 200);
+    // Zahnrad: Tutorial nochmal spielen
+    const L = S3.Lobby;
+    if (L && L.renderGear) { const rg = L.renderGear; L.renderGear = function () { const r = rg.apply(this, arguments); const el = document.getElementById('lb-gearm'), dn = el && el.querySelector('.lb-done'); if (dn && !el.querySelector('[data-a=tut-replay]')) { const b = document.createElement('button'); b.dataset.a = 'tut-replay'; b.innerHTML = `${ic('can')} Tutorial nochmal spielen`; dn.parentNode.insertBefore(b, el.querySelector('.aim-opts') || dn); } return r; }; }
+    // Wann es startet: neues Konto, "Ohne Konto spielen", oder angefangenes Tutorial fortsetzen
+    if (A) {
+      const cr = A.create; A.create = async function () { const e = await cr.apply(this, arguments); if (!e) T.pending = true; return e; };
+      const gu = A.guest; A.guest = function () { const r = gu.apply(this, arguments); T.pending = true; return r; };
+    }
+    let resumeChecked = false;
+    const show = UI.show; UI.show = function (id) {
+      const r = show.apply(this, arguments);
+      if (id === 'main' && A && A.ready && !T.on && (!S3.game || S3.game.demo)) {
+        const st = T.load();
+        const want = (T.pending && !st.done) || (!resumeChecked && !st.done && st.part >= 1);
+        T.pending = false; resumeChecked = true;
+        if (want) setTimeout(() => T.start(), 300);
+      }
+      return r;
+    };
+    // App im Hintergrund: Probe-Match pausieren
+    document.addEventListener('visibilitychange', () => { const g = S3.game; if (document.hidden && g && g.tutorial && g.state === 'play') g.togglePause(); });
+  });
+
+  // ================================================================ Aussehen
+  const CSS = `
+#dosi{position:fixed;z-index:60;left:calc(env(safe-area-inset-left) + .6em);bottom:calc(env(safe-area-inset-bottom) + 10.5em);display:none;align-items:flex-end;gap:.4em;pointer-events:none;font-family:"Segoe UI",Roboto,Arial,sans-serif}
+#dosi.on{display:flex}
+#dosi .dz-fig{position:relative;width:110px;height:150px;pointer-events:auto;cursor:pointer;flex:none}
+#dosi.small .dz-fig{width:88px;height:120px}#dosi.port .dz-fig{width:90px;height:125px}
+#dosi svg{width:100%;height:100%;overflow:visible;--arm:0deg;--wob:0px}
+#dosi .dz-all{transform-box:view-box;transform-origin:55px 146px;animation:dzBob 1.6s ease-in-out infinite}
+@keyframes dzBob{0%,100%{transform:translateY(0) scaleY(1)}45%{transform:translateY(-4px) scaleY(1.02)}88%{transform:translateY(0) scaleY(.95)}}
+#dosi.talk .dz-all{animation:dzTalk .5s ease-in-out infinite}
+@keyframes dzTalk{0%,100%{transform:rotate(2deg) translateY(var(--wob))}50%{transform:rotate(2deg) translateY(-2px)}}
+#dosi .dz-cloud circle{fill:var(--pc,#e53935);opacity:.28}#dosi .dz-cloud{animation:dzCloud 3s ease-in-out infinite;transform-box:view-box;transform-origin:20px 120px}
+@keyframes dzCloud{50%{transform:scale(1.12) translate(-2px,-3px)}}
+#dosi .dz-eyes{transform-box:view-box;transform-origin:55px 64px;transition:transform .08s}
+#dosi.blink .dz-eyes{transform:scaleY(.1)}
+#dosi .dz-pup{transition:transform .25s}
+#dosi .dz-happy,#dosi .dz-steam,#dosi .dz-bang,#dosi .dz-tongue{opacity:0;transition:opacity .15s}
+#dosi.tongue .dz-tongue{opacity:1}
+#dosi .dz-brows path{transform-box:view-box;transition:transform .15s}
+#dosi .dz-bl{transform-origin:44px 52px}#dosi .dz-br{transform-origin:66px 52px}
+#dosi.brow-up .dz-brows{transform:translateY(-4px)}
+#dosi.brow-q .dz-br{transform:translateY(-5px) rotate(-8deg)}
+#dosi .dz-armL,#dosi .dz-armR{transform-box:view-box;transition:transform .25s}
+#dosi .dz-armL{transform-origin:31px 72px}#dosi .dz-armR{transform-origin:79px 72px}
+#dosi.talk:not(.pointing) .dz-armR{animation:dzGest .8s ease-in-out infinite}
+@keyframes dzGest{0%,100%{transform:rotate(0)}30%{transform:rotate(-55deg)}60%{transform:rotate(-20deg)}}
+#dosi.pointing.pr .dz-armR{transform:rotate(var(--arm))}
+#dosi.pointing:not(.pr) .dz-armL{transform:rotate(var(--arm))}
+#dosi.cheer .dz-all{animation:dzJump .9s ease-out}
+@keyframes dzJump{0%{transform:translateY(0) scaleY(.9)}30%{transform:translateY(-20px) scaleY(1.06)}60%{transform:translateY(0) scaleY(.92)}100%{transform:none}}
+#dosi.cheer .dz-eyes{opacity:0}#dosi.cheer .dz-happy{opacity:1}
+#dosi.cheer .dz-armL{transform:rotate(70deg)}#dosi.cheer .dz-armR{transform:rotate(-70deg)}
+#dosi.wow .dz-eye{transform-box:view-box;transform-origin:55px 64px;transform:scale(1.22)}#dosi.wow .dz-bang{opacity:1}
+#dosi.wow .dz-all{animation:dzShake .12s linear 6}
+@keyframes dzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+#dosi.warn .dz-bl{transform:translateY(3px) rotate(16deg)}#dosi.warn .dz-br{transform:translateY(3px) rotate(-16deg)}
+#dosi.warn .dz-band{fill:#ffb4b4}#dosi.warn .dz-steam{opacity:1;animation:dzSteam .6s ease-out infinite}
+#dosi.warn .dz-all{animation:dzShake .1s linear 10}
+@keyframes dzSteam{from{transform:translateY(4px);opacity:.9}to{transform:translateY(-8px);opacity:0}}
+#dosi .dz-cap{transform-box:view-box;transform-origin:55px 40px;transform:rotate(-9deg)}
+#dosi.gone .dz-fig{transition:transform .5s,opacity .5s;transform:scale(0) rotate(40deg);opacity:0}
+#dosi .dz-crate{display:none;position:absolute;left:8%;right:8%;bottom:-20px;height:24px;background:repeating-linear-gradient(90deg,#9a6a3a 0 14px,#7a4e28 14px 16px);border:3px solid #3b2410;border-radius:3px}
+#dosi.crate .dz-crate{display:block}
+#dosi .dz-bub{position:relative;max-width:min(20em,62vw);min-width:9em;background:#fff;color:#14141c;border:3px solid #111;border-radius:1em;padding:.55em 1.3em .6em .8em;font-family:Bangers,Impact,"Arial Black",sans-serif;letter-spacing:.03em;font-size:17px;line-height:1.22;pointer-events:auto;cursor:pointer;margin-bottom:58px;opacity:0;transform:scale(.6);transform-origin:left bottom;transition:opacity .18s,transform .18s;box-shadow:0 5px 0 rgba(0,0,0,.35)}
+#dosi .dz-bub.on{opacity:1;transform:none}
+#dosi .dz-bub::before{content:"";position:absolute;left:-14px;bottom:14px;border:9px solid transparent;border-right:14px solid #111}
+#dosi .dz-bub::after{content:"";position:absolute;left:-8px;bottom:16px;border:7px solid transparent;border-right:10px solid #fff}
+#dosi .dz-bub.small{font-size:16px;opacity:.88;padding:.4em .7em}
+#dosi .dz-bub.hint{background:#fff7d1}
+#dosi .dz-next{position:absolute;right:.45em;bottom:.3em;border:6px solid transparent;border-top:8px solid #e53935;opacity:0}
+#dosi .dz-bub.done .dz-next{opacity:1;animation:dzNext .7s steps(2) infinite}
+@keyframes dzNext{50%{opacity:0}}
+#dosi .dz-btns{display:flex;flex-wrap:wrap;gap:.4em;margin-top:.45em}#dosi .dz-btns:empty{display:none}
+#dosi .dz-btns button{font:inherit;font-size:17px;min-height:44px;padding:.3em .9em;border-radius:.6em;border:3px solid #111;cursor:pointer;background:#2b3160;color:#fff;box-shadow:0 3px 0 #111}
+#dosi .dz-btns button.go{background:linear-gradient(180deg,#ffd54a,#ff8a3d);color:#2a1200;font-size:20px}
+#dosi .dz-btns button.sec{background:#5d637a;font-size:15px}
+#dosi.alt{left:auto;right:calc(env(safe-area-inset-right) + .6em);flex-direction:row-reverse}
+#dosi.alt .dz-bub,#dosi[data-ctx=lobby] .dz-bub,#dosi[data-ctx=screen] .dz-bub{transform-origin:right bottom}
+#dosi.alt .dz-bub::before,#dosi[data-ctx=lobby] .dz-bub::before,#dosi[data-ctx=screen] .dz-bub::before{left:auto;right:-14px;border-right-color:transparent;border-left:14px solid #111}
+#dosi.alt .dz-bub::after,#dosi[data-ctx=lobby] .dz-bub::after,#dosi[data-ctx=screen] .dz-bub::after{left:auto;right:-8px;border-right-color:transparent;border-left:10px solid #fff}
+#dosi.port[data-ctx=game]{bottom:auto;top:calc(env(safe-area-inset-top) + 7.4em)}
+#dosi.port[data-ctx=game] .dz-bub{margin-bottom:40px}
+#dosi.small[data-ctx=game]:not(.port){bottom:auto;top:calc(env(safe-area-inset-top) + 4.6em)}
+#dosi[data-ctx=start]{left:50%;bottom:auto;top:50%;transform:translate(-50%,-50%);flex-direction:row;align-items:center;gap:1.4em}
+#dosi[data-ctx=start].port{flex-direction:column-reverse;gap:.8em}
+#dosi[data-ctx=start] .dz-fig{width:150px;height:205px}
+#dosi.small[data-ctx=start]:not(.port) .dz-fig{width:120px;height:165px}
+#dosi[data-ctx=start] .dz-bub{margin-bottom:0;transform-origin:left center;font-size:20px;text-align:center;max-width:min(22em,60vw)}
+#dosi[data-ctx=start].port .dz-bub{transform-origin:center bottom;max-width:88vw}
+#dosi[data-ctx=start]:not(.port) .dz-bub::before{left:-14px;bottom:auto;top:50%;transform:translateY(-50%)}
+#dosi[data-ctx=start]:not(.port) .dz-bub::after{left:-8px;bottom:auto;top:50%;transform:translateY(-50%)}
+#dosi[data-ctx=start].port .dz-bub::before{left:50%;bottom:-20px;transform:translateX(-50%);border:10px solid transparent;border-top:14px solid #111}
+#dosi[data-ctx=start].port .dz-bub::after{left:50%;bottom:-13px;transform:translateX(-50%);border:8px solid transparent;border-top:11px solid #fff}
+#dosi[data-ctx=start] .dz-btns{justify-content:center;flex-direction:column;align-items:center}
+#dosi[data-ctx=lobby]{left:auto;right:calc(env(safe-area-inset-right) + .6em);bottom:auto;top:38%;flex-direction:row-reverse}
+#dosi[data-ctx=lobby].port{top:auto;bottom:calc(env(safe-area-inset-bottom) + 20em)}
+#dosi[data-ctx=lobby].small:not(.port){top:30%}
+#dosi[data-ctx=screen]{left:auto;right:calc(env(safe-area-inset-right) + .6em);bottom:calc(env(safe-area-inset-bottom) + .6em);flex-direction:row-reverse}
+#dosi[data-ctx=screen] .dz-fig{width:80px;height:110px}
+#dosi[data-ctx=screen] .dz-bub{margin-bottom:46px}
+#dz-start{position:fixed;inset:0;z-index:55;display:none}#dz-start.on{display:block}#dz-start canvas{width:100%;height:100%;display:block}
+#dz-fx{position:fixed;inset:0;z-index:70;pointer-events:none}
+#dz-fx>i{position:absolute;border-radius:50%;filter:blur(.5px)}
+#dz-fx .dz-coin{width:30px;height:30px;color:#ff8a3d;filter:drop-shadow(0 2px 0 #000)}#dz-fx .dz-coin .ico,#dz-fx .dz-coin svg{width:100%;height:100%}
+#dz-arrow{position:fixed;z-index:61;display:none;pointer-events:none;width:0;height:0}
+#dz-arrow i{position:absolute;left:-22px;top:-14px;width:44px;height:28px;background:#fdd835;clip-path:polygon(0 35%,60% 35%,60% 0,100% 50%,60% 100%,60% 65%,0 65%);transform:rotate(var(--a));filter:drop-shadow(0 2px 0 #000);animation:dzArrow .6s ease-in-out infinite alternate}
+@keyframes dzArrow{from{translate:0 0}to{translate:calc(cos(var(--a)) * 10px) calc(sin(var(--a)) * 10px)}}
+#dz-ring{position:fixed;z-index:61;display:none;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;border:4px solid #fdd835;box-shadow:0 0 14px #fdd835;animation:dzRing 1s ease-in-out infinite}
+#dz-ring.strong{border-width:6px;animation-duration:.55s}
+@keyframes dzRing{0%,100%{scale:1;opacity:1}50%{scale:1.15;opacity:.55}}
+#dz-spot{position:fixed;z-index:58;display:none;pointer-events:none;border-radius:1em;box-shadow:0 0 0 200vmax rgba(0,0,0,.7),0 0 24px 10px rgba(0,0,0,.55) inset;transition:left .25s,top .25s,width .25s,height .25s}
+.dz-blk{position:fixed;z-index:59;display:none}
+#dz-skip{position:fixed;z-index:62;display:none;right:calc(env(safe-area-inset-right) + 4.4em);top:calc(env(safe-area-inset-top) + .6em);font:700 14px "Segoe UI",Roboto,Arial,sans-serif;color:#fff;background:rgba(10,14,40,.8);border:2px solid rgba(255,255,255,.35);border-radius:2em;padding:.45em 1em;min-height:40px;cursor:pointer}
+#dz-skip.on{display:block}
+@media (orientation:portrait){body.tut-game #dz-skip{right:calc(env(safe-area-inset-right) + .6em);top:calc(env(safe-area-inset-top) + 5.4em);font-size:13px;min-height:36px}body.tut-game #dz-prog{left:calc(env(safe-area-inset-left) + .6em);transform:none}}
+#dz-ask{position:fixed;inset:0;z-index:66;display:grid;place-items:center;background:rgba(0,0,0,.5)}
+#dz-ask .in{background:#fff;border:3px solid #111;border-radius:1em;padding:.9em 1.1em;max-width:min(22em,90vw);text-align:center;font-family:Bangers,Impact,"Arial Black",sans-serif;letter-spacing:.03em;font-size:20px;color:#14141c;box-shadow:0 6px 0 rgba(0,0,0,.4);animation:dzPop .3s cubic-bezier(.3,1.6,.5,1)}
+#dz-ask p{margin:0 0 .6em}#dz-ask .in>div{display:flex;gap:.5em;justify-content:center;flex-wrap:wrap}
+#dz-ask button{font:inherit;font-size:17px;min-height:44px;padding:.3em .9em;border-radius:.6em;border:3px solid #111;cursor:pointer;color:#fff;background:#5d637a;box-shadow:0 3px 0 #111}
+#dz-ask button.go{background:linear-gradient(180deg,#ffd54a,#ff8a3d);color:#2a1200}
+body:not(.tut-game) #dz-skip{right:calc(env(safe-area-inset-right) + .6em);top:calc(env(safe-area-inset-top) + 5.8em)}
+#dz-prog{position:fixed;z-index:50;left:50%;top:calc(env(safe-area-inset-top) + 5.6em);transform:translateX(-50%);display:none;gap:.35em;padding:.35em .6em;background:rgba(10,14,40,.7);border-radius:2em;pointer-events:none}
+#dz-prog.on{display:flex}#dz-prog i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.25)}#dz-prog i.ok{background:#43a047}#dz-prog i.cur{background:#fdd835;box-shadow:0 0 8px #fdd835}
+#dz-card{position:fixed;z-index:52;left:50%;top:calc(env(safe-area-inset-top) + 7.4em);transform:translateX(-50%) scale(.6);opacity:0;display:flex;align-items:center;gap:.7em;max-width:min(26em,92vw);padding:.6em .9em;background:rgba(12,16,44,.94);border:3px solid var(--rc);border-radius:1em;color:#fff;font-family:"Segoe UI",Roboto,Arial,sans-serif;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 0 22px var(--rc)}
+#dz-card.on{opacity:1;transform:translateX(-50%) scale(1)}
+#dz-card .ic{width:2.6em;height:2.6em;flex:none;display:grid;place-items:center;border-radius:.6em;background:#232a5c;color:var(--rc)}#dz-card .ic .ico,#dz-card .ic svg{width:70%;height:70%}
+#dz-card b{display:block;font-family:Bangers,Impact,sans-serif;font-size:1.4em;letter-spacing:.04em;font-weight:400}#dz-card small{font-weight:700;text-transform:uppercase;font-size:.7em}#dz-card span{font-size:.85em;color:#d9ddf5}#dz-card em{color:#ffd54a;font-style:normal;font-weight:700}
+#dz-banner{position:fixed;z-index:53;left:0;right:0;top:34%;text-align:center;font-family:Bangers,Impact,"Arial Black",sans-serif;font-size:min(11vw,72px);line-height:1;pointer-events:none;display:none;-webkit-text-stroke:2px #111;text-shadow:0 5px 0 #111}
+#dz-banner.on{display:block}#dz-banner span{display:inline-block;animation:dzLetter .4s calc(var(--i) * 45ms) both cubic-bezier(.3,1.6,.5,1)}
+@keyframes dzLetter{from{transform:scale(0) rotate(-20deg);opacity:0}}
+#dz-reward{position:fixed;inset:0;z-index:65;display:grid;place-items:center;background:rgba(0,0,0,.55);animation:dzFade .25s}
+#dz-reward.out{opacity:0;transition:opacity .3s}
+@keyframes dzFade{from{opacity:0}}
+#dz-reward .in{background:#151a3d;border:3px solid #ffd54a;border-radius:1.2em;padding:1em 1.4em;text-align:center;color:#fff;font-family:"Segoe UI",Roboto,Arial,sans-serif;max-width:92vw;animation:dzPop .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes dzPop{from{transform:scale(.5)}}
+#dz-reward h3{margin:0 0 .5em;font-family:Bangers,Impact,sans-serif;font-weight:400;font-size:2em;letter-spacing:.04em;color:#ffd54a}
+#dz-reward .row{display:flex;gap:1.2em;align-items:center;justify-content:center;flex-wrap:wrap}
+#dz-reward .ep{font-family:Bangers,Impact,sans-serif;font-size:2.4em;color:#7cc2ff}#dz-reward .ep small{font-size:.5em}
+#dz-reward .tag{display:flex;flex-direction:column;align-items:center;gap:.2em}#dz-reward canvas{background:#2b2e3a;border-radius:.6em}
+#dz-reward .go{margin-top:.8em;font:400 1.3em Bangers,Impact,sans-serif;letter-spacing:.04em;min-height:44px;padding:.2em 1.4em;border-radius:.6em;border:3px solid #111;background:linear-gradient(180deg,#ffd54a,#ff8a3d);color:#2a1200;cursor:pointer}
+.dz-mark{outline:4px solid #fdd835!important;outline-offset:2px;animation:dzMark 1s ease-in-out infinite}
+@keyframes dzMark{50%{outline-color:#ff8a3d}}
+.dz-glow{box-shadow:0 0 0 4px #fdd835,0 0 22px #fdd835!important}
+body.tut-on #ctlhelp,body.tut-on #ctlhint{display:none!important}
+body.tut-on #sbx,body.tut-on #sbx-open{display:none!important}
+`;
+})();
+</script>
 </body></html>
