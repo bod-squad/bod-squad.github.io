@@ -95,6 +95,7 @@ table.keys{border-collapse:collapse;margin:0 auto;font-size:.9em}table.keys td,t
 /* Graffiti-Startbildschirm */
 #scr-intro{background:#111;padding:0}
 #scr-intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+#scr-intro .go{white-space:nowrap}
 #scr-intro .gowrap{position:absolute;left:50%;top:84%;transform:translate(-50%,-50%) scale(.5);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s cubic-bezier(.3,1.7,.5,1)}
 #scr-intro.ready .gowrap{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
 #scr-intro .go{font-size:1.9em;padding:.55em 1.9em;box-shadow:0 0 1.2em rgba(229,57,53,.55)}
@@ -294,12 +295,15 @@ body.in-lobby #lb-bg{display:block}
 .lb-room.fly-t{animation:none!important}
 /* Hochformat */
 @media (orientation:portrait){
-  .lb-stage{left:8%;right:8%;top:17%;bottom:36%}
-  .lb-side{top:auto;left:.5em;right:.5em;bottom:calc(env(safe-area-inset-bottom) + 11.2em);transform:none;flex-direction:row;justify-content:space-around}
+  .lb-stage{left:8%;right:8%;top:15%;bottom:40%}
+  .lb-side{top:auto;left:.5em;right:.5em;bottom:calc(env(safe-area-inset-bottom) + 14em);transform:none;flex-direction:row;justify-content:space-around}
   #lobby.enter .fly-l{animation-name:lbFlyB}
   #lobby .lb-side button{width:auto;font-size:.72em}
   .lb-play{left:50%;right:auto;transform:translateX(-50%);align-items:center;bottom:calc(env(safe-area-inset-bottom) + .8em);width:min(90vw,24em)}
   #lobby .lb-go{width:100%}
+  .lb-play{flex-direction:row;flex-wrap:wrap;justify-content:center}
+  #lobby .lb-abil{align-self:auto;flex:none;padding:.3em .7em .3em .35em}#lobby .lb-abil small{display:none}
+  #lobby .lb-mode{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lb-hint{right:auto;left:50%;bottom:105%;transform:translateX(-50%) rotate(-4deg);font-size:1.3em}
   @keyframes lbHint{to{transform:translateX(-50%) rotate(-4deg) translateY(-.3em)}}
   .lb-hint::after{transform:rotate(90deg)}
@@ -4192,7 +4196,9 @@ body.in-lobby #lb-bg{display:block}
 (function () {
   'use strict';
   const S3 = window.S3;
-  const W = 1280, H = 720, R = (a, b) => a + Math.random() * (b - a);
+  // Hochformat: Leinwand höher machen, damit der Schriftzug ganz zu sehen ist (statt links/rechts abgeschnitten)
+  const PORT = typeof innerWidth === 'number' && innerHeight > innerWidth * 1.05;
+  const W = 1280, H = PORT ? Math.round(Math.min(3200, Math.max(720, 1280 * (innerHeight / innerWidth) * 0.85))) : 720, DY = (H - 720) / 2, R = (a, b) => a + Math.random() * (b - a);
   const FONT_NAME = 'Bangers', FONT = `"${FONT_NAME}",Impact,"Arial Black","DejaVu Sans",sans-serif`;
   try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + FONT_NAME + '&display=swap'; document.head.appendChild(l); } catch (e) { /* ignore */ }
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -4218,7 +4224,7 @@ body.in-lobby #lb-bg{display:block}
     letters: [], drips: [], mist: [], t: 0, last: 0, built: false, finished: false, can: { x: W + 200, y: H * 0.6, rot: 0.4, col: '#e53935', shake: 0 },
     mount(ui) {
       const d = document.createElement('div'); d.className = 'scr'; d.id = 'scr-intro';
-      d.innerHTML = '<canvas width="1280" height="720"></canvas><div class="gowrap"><button class="pri go" data-a="intro-start">▶ Spiel starten</button></div><div class="skip">Tippen oder Enter · 🔊 Ton an durch Tippen</div>';
+      d.innerHTML = '<canvas width="' + W + '" height="' + H + '"></canvas><div class="gowrap"><button class="pri go" data-a="intro-start">▶ Spiel starten</button></div><div class="skip">Tippen oder Enter · 🔊 Ton an durch Tippen</div>';
       ui.root.appendChild(d); ui.screens.intro = d; this.el = d; this.ui = ui;
       this.cv = d.querySelector('canvas'); this.ctx = this.cv.getContext('2d');
       this.wallC = wall(); this.ctx.drawImage(this.wallC, 0, 0);
@@ -4243,7 +4249,7 @@ body.in-lobby #lb-bg{display:block}
     rattle() { const A = S3.Audio; if (!A.ctx) return; for (let i = 0; i < 4; i++) setTimeout(() => A.tone(2400, 1800, 0.03, 'square', 0.05), i * 90); },
     build() {
       this.built = true; this.paint = mk(W, H);
-      const lines = [{ txt: 'STICK', y: 245, size: 230 }, { txt: 'FURY', y: 475, size: 260 }];
+      const lines = [{ txt: 'STICK', y: 245 + DY, size: 230 }, { txt: 'FURY', y: 475 + DY, size: 260 }];
       const cols = S3.PLAYER_COLS, m = mk(10, 10).getContext('2d');
       let idx = 0, start = 0.3;
       for (const ln of lines) {
